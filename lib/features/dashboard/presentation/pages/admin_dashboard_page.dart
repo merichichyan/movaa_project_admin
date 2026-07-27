@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
-import '../../../auth/presentation/pages/admin_login_page.dart';
 import '../../../salons/presentation/pages/salons_tab.dart';
 import '../../../specialists/presentation/pages/specialists_tab.dart';
 import '../../../users/presentation/pages/users_tab.dart';
@@ -19,12 +18,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _selectedIndex = 0; // 0: Users, 1: Salons, 2: Specialists
 
   void _handleLogout() {
-    widget.apiClient.clearToken();
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => AdminLoginPage(apiClient: widget.apiClient),
-      ),
-    );
+    setState(() {
+      _selectedIndex = 0;
+    });
   }
 
   @override

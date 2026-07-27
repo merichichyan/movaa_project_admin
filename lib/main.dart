@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/network/api_client.dart';
 import 'core/theme/admin_theme.dart';
-import 'features/auth/presentation/pages/admin_login_page.dart';
+import 'features/dashboard/presentation/pages/admin_dashboard_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +21,7 @@ class MovaaAdminApp extends StatelessWidget {
       title: 'MO VAA - Admin Portal',
       debugShowCheckedModeBanner: false,
       theme: AdminTheme.darkTheme,
-      home: AdminLoginPage(apiClient: apiClient),
+      home: AdminDashboardPage(apiClient: apiClient),
     );
   }
 }

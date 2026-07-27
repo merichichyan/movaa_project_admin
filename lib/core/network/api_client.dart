@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 
 class ApiClient {
-  static const String baseUrl = 'http://localhost:5000'; // Default backend server
+  static const String baseUrl = 'https://movaa-project-back.onrender.com/api';
   late final Dio dio;
 
   String? _token;

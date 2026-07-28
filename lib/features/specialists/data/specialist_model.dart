@@ -1,6 +1,7 @@
 class SpecialistModel {
   final String id;
   final String name;
+  final String? jobTitle;
   final String category;
   final String phone;
   final String? email;
@@ -9,6 +10,10 @@ class SpecialistModel {
   final double rating;
   final int reviewCount;
   final String? avatarUrl;
+  final String? bio;
+  final int experienceYears;
+  final String? workingHours;
+  final double commissionRate;
   final bool isBlocked;
   final String? createdAt;
   final String? updatedAt;
@@ -16,6 +21,7 @@ class SpecialistModel {
   SpecialistModel({
     required this.id,
     required this.name,
+    this.jobTitle,
     required this.category,
     required this.phone,
     this.email,
@@ -24,6 +30,10 @@ class SpecialistModel {
     required this.rating,
     required this.reviewCount,
     this.avatarUrl,
+    this.bio,
+    this.experienceYears = 0,
+    this.workingHours,
+    this.commissionRate = 0.0,
     required this.isBlocked,
     this.createdAt,
     this.updatedAt,
@@ -33,6 +43,7 @@ class SpecialistModel {
     return SpecialistModel(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
+      jobTitle: json['jobTitle']?.toString(),
       category: json['category']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
       email: json['email']?.toString(),
@@ -41,6 +52,10 @@ class SpecialistModel {
       rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
       reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
       avatarUrl: json['avatarUrl']?.toString(),
+      bio: json['bio']?.toString(),
+      experienceYears: (json['experienceYears'] as num?)?.toInt() ?? 0,
+      workingHours: json['workingHours']?.toString(),
+      commissionRate: (json['commissionRate'] as num?)?.toDouble() ?? 0.0,
       isBlocked: json['isBlocked'] == true,
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),

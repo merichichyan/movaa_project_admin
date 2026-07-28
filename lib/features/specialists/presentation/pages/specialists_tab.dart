@@ -1,8 +1,12 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
 import '../../../../core/utils/error_formatter.dart';
+import '../../../../core/services/translation_service.dart';
+import '../../../../core/utils/image_picker_helper.dart';
 import '../../data/specialist_model.dart';
+import '../../../salons/data/salon_model.dart';
 
 class SpecialistsTab extends StatefulWidget {
   final ApiClient apiClient;
@@ -15,6 +19,7 @@ class SpecialistsTab extends StatefulWidget {
 
 class _SpecialistsTabState extends State<SpecialistsTab> {
   List<SpecialistModel> _specialists = [];
+  List<SalonModel> _salons = [];
   bool _isLoading = true;
   String _searchQuery = '';
   String _statusFilter = 'All'; // All, Active, Blocked
@@ -23,6 +28,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   void initState() {
     super.initState();
     _fetchSpecialists();
+    _fetchSalons();
   }
 
   Future<void> _fetchSpecialists() async {
@@ -45,6 +51,16 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  Future<void> _fetchSalons() async {
+    try {
+      final response = await widget.apiClient.dio.get('/salons');
+      final list = (response.data as List).map((e) => SalonModel.fromJson(e as Map<String, dynamic>)).toList();
+      setState(() {
+        _salons = list;
+      });
+    } catch (_) {}
   }
 
   Future<void> _toggleBlock(SpecialistModel specialist) async {
@@ -77,109 +93,743 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
 
   void _showSpecialistModal({SpecialistModel? specialist}) {
     final isEditing = specialist != null;
-    final nameController = TextEditingController(text: specialist?.name ?? '');
-    final categoryController = TextEditingController(text: specialist?.category ?? '');
+
+    // 1. Trilingual Name Controllers
+    final nameHyController = TextEditingController(text: specialist?.name ?? '');
+    final nameEnController = TextEditingController();
+    final nameRuController = TextEditingController();
+
+    // 2. Trilingual JobTitle Controllers
+    final jobTitleHyController = TextEditingController(text: specialist?.jobTitle ?? '');
+    final jobTitleEnController = TextEditingController();
+    final jobTitleRuController = TextEditingController();
+
+    // 3. Trilingual Bio Controllers
+    final bioHyController = TextEditingController(text: specialist?.bio ?? '');
+    final bioEnController = TextEditingController();
+    final bioRuController = TextEditingController();
+
     final phoneController = TextEditingController(text: specialist?.phone ?? '');
     final emailController = TextEditingController(text: specialist?.email ?? '');
-    final salonNameController = TextEditingController(text: specialist?.salonName ?? '');
-    final avatarUrlController = TextEditingController(text: specialist?.avatarUrl ?? '');
+    final experienceYearsController = TextEditingController(text: specialist != null ? '${specialist.experienceYears}' : '3');
+    final workingHoursController = TextEditingController(text: specialist?.workingHours ?? '10:00 - 19:00 (Երկ-Ուրբ)');
+    final commissionRateController = TextEditingController(text: specialist != null ? '${specialist.commissionRate}' : '50');
+
+    String? selectedSalonId = specialist?.salonId;
+    String? selectedSalonName = specialist?.salonName;
+    String? avatarBase64OrUrl = specialist?.avatarUrl;
+
+    String activeLang = 'hy';
+    bool isTranslating = false;
+
+    String selectedCategory = specialist?.category ?? '💇‍♀️ Վարսավիր';
+    final categories = [
+      '💇‍♀️ Վարսավիր',
+      '💅 Մատնահարդար',
+      '💄 Դիմահարդար / Մակիյաժ',
+      '💈 Barber (Տղամարդկանց)',
+      '🧖‍♀️ Սպա / Մասաժիստ',
+      '🩺 Կոսմետոլոգ',
+      '👁️ Հոնքեր և Թարթիչներ',
+    ];
+
+    bool isSubmitting = false;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isEditing ? 'Խմբագրել մասնագետին' : 'Ստեղծել նոր մասնագետ'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Անուն Ազգանուն *', prefixIcon: Icon(Icons.person_outline)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: categoryController,
-                decoration: const InputDecoration(labelText: 'Մասնագիտություն (Category) *', prefixIcon: Icon(Icons.category_outlined)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: phoneController,
-                decoration: const InputDecoration(labelText: 'Հեռախոսահամար *', prefixIcon: Icon(Icons.phone_outlined)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: emailController,
-                decoration: const InputDecoration(labelText: 'Էլ․ փոստ', prefixIcon: Icon(Icons.email_outlined)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: salonNameController,
-                decoration: const InputDecoration(labelText: 'Սալոնի անվանում (կամ Անկախ)', prefixIcon: Icon(Icons.storefront_outlined)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: avatarUrlController,
-                decoration: const InputDecoration(labelText: 'Նկարի URL (Avatar URL)', prefixIcon: Icon(Icons.image_outlined)),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Չեղարկել'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.trim().isEmpty || categoryController.text.trim().isEmpty || phoneController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Խնդրում ենք լրացնել պարտադիր դաշտերը (Անուն, Մասնագիտություն, Հեռախոս)')),
-                );
-                return;
-              }
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          TextEditingController activeNameController;
+          TextEditingController activeJobTitleController;
+          TextEditingController activeBioController;
+          String langHintSuffix = '';
 
-              final data = {
-                'name': nameController.text.trim(),
-                'category': categoryController.text.trim(),
-                'phone': phoneController.text.trim(),
-                'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
-                'salonName': salonNameController.text.trim().isNotEmpty ? salonNameController.text.trim() : null,
-                'avatarUrl': avatarUrlController.text.trim().isNotEmpty ? avatarUrlController.text.trim() : null,
-              };
+          if (activeLang == 'en') {
+            activeNameController = nameEnController;
+            activeJobTitleController = jobTitleEnController;
+            activeBioController = bioEnController;
+            langHintSuffix = '(🇬🇧 English)';
+          } else if (activeLang == 'ru') {
+            activeNameController = nameRuController;
+            activeJobTitleController = jobTitleRuController;
+            activeBioController = bioRuController;
+            langHintSuffix = '(🇷🇺 Русский)';
+          } else {
+            activeNameController = nameHyController;
+            activeJobTitleController = jobTitleHyController;
+            activeBioController = bioHyController;
+            langHintSuffix = '(🇦🇲 Հայերեն)';
+          }
 
-              Navigator.pop(ctx);
+          Widget buildLangChip(String langCode, String label) {
+            final isSelected = activeLang == langCode;
+            return InkWell(
+              onTap: () => setModalState(() => activeLang = langCode),
+              borderRadius: BorderRadius.circular(8),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isSelected ? AdminTheme.accentColor : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : AdminTheme.textSecondary,
+                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
+              ),
+            );
+          }
 
-              try {
-                if (isEditing) {
-                  await widget.apiClient.dio.put('/specialists/${specialist.id}', data: data);
-                } else {
-                  await widget.apiClient.dio.post('/specialists', data: data);
-                }
-
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(isEditing ? 'Մասնագետի տվյալները թարմացվեցին' : 'Նոր մասնագետը հաջողությամբ ստեղծվեց'),
-                      backgroundColor: AdminTheme.successColor,
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: Container(
+              width: 860,
+              constraints: const BoxConstraints(maxWidth: 880, maxHeight: 840),
+              decoration: BoxDecoration(
+                color: AdminTheme.cardBg,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AdminTheme.borderColor, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.5),
+                    blurRadius: 40,
+                    offset: const Offset(0, 16),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AdminTheme.accentGradientStart.withOpacity(0.15),
+                          AdminTheme.accentGradientEnd.withOpacity(0.05),
+                        ],
+                      ),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                      border: const Border(bottom: BorderSide(color: AdminTheme.borderColor)),
                     ),
-                  );
-                  _fetchSpecialists();
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Սխալ․ ${ErrorFormatter.format(e)}'),
-                      backgroundColor: AdminTheme.errorColor,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [AdminTheme.accentGradientStart, AdminTheme.accentGradientEnd],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(Icons.badge_rounded, color: Colors.white, size: 28),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isEditing ? 'Խմբագրել Մասնագետի Պրոֆիլը' : 'Գրանցել Նոր Մասնագետ (Fresha Team Onboarding)',
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Լրացրեք մասնագետի եռալեզու (🇦🇲/🇬🇧/🇷🇺) պաշտոնական տվյալները',
+                                style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded, color: AdminTheme.textSecondary),
+                        ),
+                      ],
                     ),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.accentColor),
-            child: Text(isEditing ? 'Թարմացնել' : 'Ստեղծել', style: const TextStyle(color: Colors.white)),
-          ),
-        ],
+                  ),
+
+                  // Modal Form Body
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // TRILINGUAL LANGUAGE SELECTOR TABS & AUTO-TRANSLATE BUTTON
+                          Row(
+                            children: [
+                              const Text(
+                                'ՏՎՅԱԼՆԵՐԻ ԼԵԶՈՒՆ (MULTI-LANG TABS)',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
+                              ),
+                              const Spacer(),
+                              Container(
+                                height: 36,
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  color: AdminTheme.darkBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AdminTheme.borderColor),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    buildLangChip('hy', '🇦🇲 Հայերեն'),
+                                    buildLangChip('en', '🇬🇧 English'),
+                                    buildLangChip('ru', '🇷🇺 Русский'),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              OutlinedButton.icon(
+                                onPressed: isTranslating
+                                    ? null
+                                    : () async {
+                                        setModalState(() {
+                                          isTranslating = true;
+                                        });
+                                        try {
+                                          final targetLangs = activeLang == 'hy'
+                                              ? ['en', 'ru']
+                                              : (activeLang == 'en' ? ['hy', 'ru'] : ['hy', 'en']);
+
+                                          final nameMap = {'hy': nameHyController, 'en': nameEnController, 'ru': nameRuController};
+                                          final jobMap = {'hy': jobTitleHyController, 'en': jobTitleEnController, 'ru': jobTitleRuController};
+                                          final bioMap = {'hy': bioHyController, 'en': bioEnController, 'ru': bioRuController};
+
+                                          for (var target in targetLangs) {
+                                            if (nameMap[activeLang]!.text.trim().isNotEmpty) {
+                                              nameMap[target]!.text = await TranslationService.translate(
+                                                nameMap[activeLang]!.text,
+                                                targetLang: target,
+                                                sourceLang: activeLang,
+                                              );
+                                            }
+                                            if (jobMap[activeLang]!.text.trim().isNotEmpty) {
+                                              jobMap[target]!.text = await TranslationService.translate(
+                                                jobMap[activeLang]!.text,
+                                                targetLang: target,
+                                                sourceLang: activeLang,
+                                              );
+                                            }
+                                            if (bioMap[activeLang]!.text.trim().isNotEmpty) {
+                                              bioMap[target]!.text = await TranslationService.translate(
+                                                bioMap[activeLang]!.text,
+                                                targetLang: target,
+                                                sourceLang: activeLang,
+                                              );
+                                            }
+                                          }
+
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('✨ Բոլոր դաշտերը (Անուն, Պաշտոն, Bio) ավտո-թարգմանվեցին!'),
+                                              backgroundColor: AdminTheme.successColor,
+                                            ),
+                                          );
+                                        } catch (e) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Թարգմանության սխալ․ $e'), backgroundColor: AdminTheme.errorColor),
+                                          );
+                                        } finally {
+                                          setModalState(() {
+                                            isTranslating = false;
+                                          });
+                                        }
+                                      },
+                                style: OutlinedButton.styleFrom(
+                                  side: const BorderSide(color: AdminTheme.accentColor),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: isTranslating
+                                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AdminTheme.accentColor))
+                                    : const Icon(Icons.auto_awesome, size: 16, color: AdminTheme.accentColor),
+                                label: const Text(
+                                  '⚡ Ավտո-Թարգմանել (Բոլորը)',
+                                  style: TextStyle(fontSize: 11, color: AdminTheme.accentColor, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 16),
+                          const Divider(color: AdminTheme.borderColor),
+                          const SizedBox(height: 16),
+
+                          // CATEGORY SELECTOR CHIPS
+                          const Text(
+                            'ՄԱՍՆԱԳԻՏԱՑՈՒՄԸ (CATEGORY)',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, letterSpacing: 1),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: categories.map((cat) {
+                              final isSelected = selectedCategory == cat;
+                              return ChoiceChip(
+                                label: Text(cat),
+                                selected: isSelected,
+                                selectedColor: AdminTheme.accentColor,
+                                backgroundColor: AdminTheme.darkBg,
+                                labelStyle: TextStyle(
+                                  color: isSelected ? Colors.white : AdminTheme.textSecondary,
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                ),
+                                side: BorderSide(
+                                  color: isSelected ? AdminTheme.accentColor : AdminTheme.borderColor,
+                                ),
+                                onSelected: (selected) {
+                                  if (selected) {
+                                    setModalState(() {
+                                      selectedCategory = cat;
+                                    });
+                                  }
+                                },
+                              );
+                            }).toList(),
+                          ),
+
+                          const SizedBox(height: 24),
+                          const Divider(color: AdminTheme.borderColor),
+                          const SizedBox(height: 16),
+
+                          // Two Column Grid for Desktop
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Left Column: Personal & Contact
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'ԱՆՁՆԱԿԱՆ ՏՎՅԱԼՆԵՐ $langHintSuffix',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    TextField(
+                                      controller: activeNameController,
+                                      decoration: InputDecoration(
+                                        labelText: 'Անուն Ազգանուն $langHintSuffix *',
+                                        hintText: 'օր․ Անի Սարգսյան',
+                                        prefixIcon: const Icon(Icons.person_outline),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: activeJobTitleController,
+                                      decoration: InputDecoration(
+                                        labelText: 'Պաշտոն (Job Title) $langHintSuffix',
+                                        hintText: 'օր․ Ավագ Վարսահարդար (Top Stylist)',
+                                        prefixIcon: const Icon(Icons.work_outline),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: phoneController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Հեռախոսահամար *',
+                                        hintText: '+374 77 000000',
+                                        prefixIcon: Icon(Icons.phone_outlined),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: emailController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Էլ․ փոստ (Email)',
+                                        hintText: 'specialist@movaa.am',
+                                        prefixIcon: Icon(Icons.email_outlined),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(width: 20),
+
+                              // Right Column: Salon Assignment & Work Details
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'ՍՐԱՀ ԵՎ ԱՇԽԱՏԱՆՔԱՅԻՆ ՊԱՅՄԱՆՆԵՐ',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    // Salon Select Dropdown
+                                    DropdownButtonFormField<String>(
+                                      value: selectedSalonId,
+                                      dropdownColor: AdminTheme.cardBg,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Կցված Սրահը (Salon Assignment)',
+                                        prefixIcon: Icon(Icons.storefront_outlined),
+                                      ),
+                                      items: [
+                                        const DropdownMenuItem<String>(
+                                          value: null,
+                                          child: Text('Անկախ մասնագետ (Freelancer)'),
+                                        ),
+                                        ..._salons.map((s) => DropdownMenuItem<String>(
+                                              value: s.id,
+                                              child: Text(s.name),
+                                            )),
+                                      ],
+                                      onChanged: (val) {
+                                        setModalState(() {
+                                          selectedSalonId = val;
+                                          if (val != null) {
+                                            final found = _salons.firstWhere((element) => element.id == val);
+                                            selectedSalonName = found.name;
+                                          } else {
+                                            selectedSalonName = 'Անկախ մասնագետ';
+                                          }
+                                        });
+                                      },
+                                    ),
+                                    const SizedBox(height: 14),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: TextField(
+                                            controller: experienceYearsController,
+                                            keyboardType: TextInputType.number,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Փորձ (Տարի)',
+                                              hintText: '3',
+                                              prefixIcon: Icon(Icons.timeline_rounded),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: TextField(
+                                            controller: commissionRateController,
+                                            keyboardType: TextInputType.number,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Տոկոս % (Commission)',
+                                              hintText: '50',
+                                              prefixIcon: Icon(Icons.percent_rounded),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: workingHoursController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Աշխատանքային ժամեր',
+                                        hintText: '10:00 - 19:00 (Երկ-Ուրբ)',
+                                        prefixIcon: Icon(Icons.access_time_rounded),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+
+                                    // Base64 Avatar File Upload Button
+                                    InkWell(
+                                      onTap: () async {
+                                        final base64Image = await ImagePickerHelper.pickImageAsBase64();
+                                        if (base64Image != null) {
+                                          setModalState(() {
+                                            avatarBase64OrUrl = base64Image;
+                                          });
+                                        }
+                                      },
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                        decoration: BoxDecoration(
+                                          color: AdminTheme.darkBg,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: AdminTheme.borderColor),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.account_box_outlined, color: AdminTheme.accentColor, size: 22),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    avatarBase64OrUrl != null && avatarBase64OrUrl!.isNotEmpty
+                                                        ? 'Նկարը ընտրված է'
+                                                        : 'Վերբեռնել Մասնագետի Նկարը (Avatar)',
+                                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                                                  ),
+                                                  const Text(
+                                                    'Ընտրել նկարը համակարգչից (PNG, JPG, WEBP)',
+                                                    style: TextStyle(fontSize: 11, color: AdminTheme.textSecondary),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const Icon(Icons.attach_file_rounded, color: AdminTheme.textSecondary, size: 18),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // Live Base64 / Network Avatar Preview Box
+                          if (avatarBase64OrUrl != null && avatarBase64OrUrl!.trim().isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AdminTheme.darkBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AdminTheme.accentColor.withOpacity(0.5)),
+                              ),
+                              child: Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(24),
+                                    child: avatarBase64OrUrl!.startsWith('data:image/')
+                                        ? Image.memory(
+                                            base64Decode(avatarBase64OrUrl!.split(',').last),
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Container(
+                                              width: 48,
+                                              height: 48,
+                                              color: AdminTheme.borderColor,
+                                              child: const Icon(Icons.broken_image, color: AdminTheme.errorColor, size: 24),
+                                            ),
+                                          )
+                                        : Image.network(
+                                            avatarBase64OrUrl!,
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Container(
+                                              width: 48,
+                                              height: 48,
+                                              color: AdminTheme.borderColor,
+                                              child: const Icon(Icons.broken_image, color: AdminTheme.errorColor, size: 24),
+                                            ),
+                                          ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  const Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Ավատարի նախադիտում (Base64 Avatar Ready)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary)),
+                                        Text('Նկարը պատրաստ է սերվերում պահվելու', style: TextStyle(fontSize: 11, color: AdminTheme.successColor)),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, color: AdminTheme.errorColor),
+                                    onPressed: () {
+                                      setModalState(() {
+                                        avatarBase64OrUrl = null;
+                                      });
+                                    },
+                                    tooltip: 'Ջնջել նկարը',
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          const SizedBox(height: 16),
+
+                          // BIO & EXPERIENCE DESCRIPTION
+                          Text(
+                            'ԻՆՔՆԱԿԵՆՍԱԳՐԱԿԱՆ ԵՎ ՓՈՐՁԻ ՆԿԱՐԱԳՐՈՒԹՅՈՒՆ (BIO) $langHintSuffix',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, letterSpacing: 0.8),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: activeBioController,
+                            maxLines: 3,
+                            decoration: InputDecoration(
+                              labelText: 'Նկարագրություն / Bio $langHintSuffix',
+                              hintText: 'Նկարագրեք մասնագետի աշխատանքային փորձը, մասնագիտական հմտությունները...',
+                              alignLabelWithHint: true,
+                              prefixIcon: const Padding(
+                                padding: EdgeInsets.only(bottom: 30),
+                                child: Icon(Icons.description_outlined),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Modal Footer Actions
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: const BoxDecoration(
+                      color: AdminTheme.darkBg,
+                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+                      border: Border(top: BorderSide(color: AdminTheme.borderColor)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        OutlinedButton(
+                          onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                            side: const BorderSide(color: AdminTheme.borderColor),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Չեղարկել', style: TextStyle(color: AdminTheme.textSecondary)),
+                        ),
+                        const SizedBox(width: 14),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [AdminTheme.accentGradientStart, AdminTheme.accentGradientEnd],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AdminTheme.accentColor.withOpacity(0.4),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ElevatedButton(
+                            onPressed: isSubmitting
+                                ? null
+                                : () async {
+                                    final primaryName = nameHyController.text.trim().isNotEmpty
+                                        ? nameHyController.text.trim()
+                                        : (nameEnController.text.trim().isNotEmpty
+                                            ? nameEnController.text.trim()
+                                            : nameRuController.text.trim());
+
+                                    final primaryJobTitle = jobTitleHyController.text.trim().isNotEmpty
+                                        ? jobTitleHyController.text.trim()
+                                        : (jobTitleEnController.text.trim().isNotEmpty
+                                            ? jobTitleEnController.text.trim()
+                                            : jobTitleRuController.text.trim());
+
+                                    if (primaryName.isEmpty || phoneController.text.trim().isEmpty) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Խնդրում ենք լրացնել պարտադիր դաշտերը (Անուն, Հեռախոս)'),
+                                          backgroundColor: AdminTheme.warningColor,
+                                        ),
+                                      );
+                                      return;
+                                    }
+
+                                    setModalState(() {
+                                      isSubmitting = true;
+                                    });
+
+                                    final fullBioParts = [
+                                      if (bioHyController.text.trim().isNotEmpty) '🇦🇲 HY: ${bioHyController.text.trim()}',
+                                      if (bioEnController.text.trim().isNotEmpty) '🇬🇧 EN: ${bioEnController.text.trim()}',
+                                      if (bioRuController.text.trim().isNotEmpty) '🇷🇺 RU: ${bioRuController.text.trim()}',
+                                    ];
+                                    final fullBio = fullBioParts.join('\n');
+
+                                    final data = {
+                                      'name': primaryName,
+                                      'jobTitle': primaryJobTitle.isNotEmpty ? primaryJobTitle : null,
+                                      'category': selectedCategory,
+                                      'phone': phoneController.text.trim(),
+                                      'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
+                                      'salonId': selectedSalonId,
+                                      'salonName': selectedSalonName,
+                                      'avatarUrl': avatarBase64OrUrl != null && avatarBase64OrUrl!.trim().isNotEmpty ? avatarBase64OrUrl : null,
+                                      'bio': fullBio.isNotEmpty ? fullBio : null,
+                                      'experienceYears': int.tryParse(experienceYearsController.text.trim()) ?? 0,
+                                      'workingHours': workingHoursController.text.trim().isNotEmpty ? workingHoursController.text.trim() : null,
+                                      'commissionRate': double.tryParse(commissionRateController.text.trim()) ?? 0.0,
+                                    };
+
+                                    try {
+                                      if (isEditing) {
+                                        await widget.apiClient.dio.put('/specialists/${specialist.id}', data: data);
+                                      } else {
+                                        await widget.apiClient.dio.post('/specialists', data: data);
+                                      }
+
+                                      if (mounted) {
+                                        Navigator.pop(ctx);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(isEditing ? 'Մասնագետի պրոֆիլը թարմացվեց' : 'Նոր մասնագետը հաջողությամբ գրանցվեց'),
+                                            backgroundColor: AdminTheme.successColor,
+                                          ),
+                                        );
+                                        _fetchSpecialists();
+                                      }
+                                    } catch (e) {
+                                      setModalState(() {
+                                        isSubmitting = false;
+                                      });
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Սխալ․ ${ErrorFormatter.format(e)}'),
+                                            backgroundColor: AdminTheme.errorColor,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                  )
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(isEditing ? Icons.save_rounded : Icons.person_add_alt_1_rounded, color: Colors.white, size: 20),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        isEditing ? 'ՊԱՀՊԱՆԵԼ' : 'ԳՐԱՆՑԵԼ ՄԱՍՆԱԳԵՏԻՆ',
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5),
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -192,7 +842,10 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
           children: [
             CircleAvatar(
               backgroundColor: AdminTheme.accentColor.withOpacity(0.2),
-              child: Text(specialist.name.isNotEmpty ? specialist.name[0].toUpperCase() : 'S'),
+              backgroundImage: specialist.avatarUrl != null && specialist.avatarUrl!.isNotEmpty ? NetworkImage(specialist.avatarUrl!) : null,
+              child: specialist.avatarUrl == null || specialist.avatarUrl!.isEmpty
+                  ? Text(specialist.name.isNotEmpty ? specialist.name[0].toUpperCase() : 'S', style: const TextStyle(color: AdminTheme.accentColor, fontWeight: FontWeight.bold))
+                  : null,
             ),
             const SizedBox(width: 12),
             Expanded(child: Text(specialist.name)),
@@ -204,11 +857,16 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _detailRow('ID', specialist.id),
-              _detailRow('Անուն', specialist.name),
+              _detailRow('Անուն Ազգանուն', specialist.name),
+              _detailRow('Պաշտոն / Job Title', specialist.jobTitle ?? '—'),
               _detailRow('Մասնագիտություն', specialist.category),
               _detailRow('Հեռախոս', specialist.phone),
               _detailRow('Էլ․ փոստ', specialist.email ?? '—'),
-              _detailRow('Սալոն', specialist.salonName ?? 'Անկախ մասնագետ'),
+              _detailRow('Կցված Սրահը', specialist.salonName ?? 'Անկախ մասնագետ'),
+              _detailRow('Աշխատանքային փորձ', '${specialist.experienceYears} տարի'),
+              _detailRow('Աշխատանքային ժամեր', specialist.workingHours ?? '—'),
+              _detailRow('Տոկոսադրույք', '${specialist.commissionRate}%'),
+              _detailRow('Նկարագրություն / Bio', specialist.bio ?? '—'),
               _detailRow('Վարկանիշ', '${specialist.rating} (${specialist.reviewCount} կարծիք)'),
               _detailRow('Կարգավիճակ', specialist.isBlocked ? 'Արգելափակված (Թաքցված)' : 'Ակտիվ (Երևում է)'),
               _detailRow('Ստեղծման ամսաթիվ', specialist.createdAt ?? '—'),
@@ -232,7 +890,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 130,
+            width: 140,
             child: Text(
               label,
               style: const TextStyle(fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, fontSize: 13),
@@ -253,7 +911,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     return _specialists.where((sp) {
       final matchesQuery = sp.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           sp.category.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          sp.phone.toLowerCase().contains(_searchQuery.toLowerCase());
+          sp.phone.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+          (sp.salonName != null && sp.salonName!.toLowerCase().contains(_searchQuery.toLowerCase()));
       if (_statusFilter == 'Active') {
         return matchesQuery && !sp.isBlocked;
       } else if (_statusFilter == 'Blocked') {
@@ -335,8 +994,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
               const Spacer(),
               ElevatedButton.icon(
                 onPressed: () => _showSpecialistModal(),
-                icon: const Icon(Icons.add, color: Colors.white),
-                label: const Text('ՍՏԵՂԾԵԼ ՆՈՐ ՄԱՍՆԱԳԵՏ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                icon: const Icon(Icons.person_add_alt_1_rounded, color: Colors.white),
+                label: const Text('ԳՐԱՆՑԵԼ ՆՈՐ ՄԱՍՆԱԳԵՏ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AdminTheme.accentColor,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -353,7 +1012,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
           ),
           const SizedBox(height: 20),
 
-          // Search & Filters
+          // Search & Filter
           Row(
             children: [
               SizedBox(
@@ -361,7 +1020,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                 child: TextField(
                   onChanged: (val) => setState(() => _searchQuery = val),
                   decoration: const InputDecoration(
-                    hintText: 'Որոնել ըստ անվան, մասնագիտության կամ հեռախոսի...',
+                    hintText: 'Որոնել ըստ անվան, մասնագիտության կամ սրահի...',
                     prefixIcon: Icon(Icons.search, color: AdminTheme.textSecondary),
                   ),
                 ),
@@ -372,7 +1031,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
           ),
           const SizedBox(height: 20),
 
-          // List
+          // Content List
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator(color: AdminTheme.accentColor))
@@ -395,13 +1054,16 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                 backgroundColor: sp.isBlocked
                                     ? AdminTheme.errorColor.withOpacity(0.2)
                                     : AdminTheme.accentColor.withOpacity(0.2),
-                                child: Text(
-                                  sp.name.isNotEmpty ? sp.name[0].toUpperCase() : 'S',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: sp.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor,
-                                  ),
-                                ),
+                                backgroundImage: sp.avatarUrl != null && sp.avatarUrl!.isNotEmpty ? NetworkImage(sp.avatarUrl!) : null,
+                                child: sp.avatarUrl == null || sp.avatarUrl!.isEmpty
+                                    ? Text(
+                                        sp.name.isNotEmpty ? sp.name[0].toUpperCase() : 'S',
+                                        style: TextStyle(
+                                          color: sp.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      )
+                                    : null,
                               ),
                               title: Row(
                                 children: [
@@ -409,26 +1071,35 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     sp.name,
                                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: AdminTheme.accentColor.withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      sp.category,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: AdminTheme.accentColor,
+                                  if (sp.jobTitle != null && sp.jobTitle!.isNotEmpty) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: AdminTheme.accentColor.withOpacity(0.15),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        sp.jobTitle!,
+                                        style: const TextStyle(fontSize: 11, color: AdminTheme.accentColor, fontWeight: FontWeight.bold),
                                       ),
                                     ),
+                                  ],
+                                  const SizedBox(width: 8),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.star, color: Colors.amber, size: 16),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${sp.rating}',
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
                               subtitle: Text(
-                                '${sp.phone} • ${sp.salonName ?? "Անկախ մասնագետ"}',
+                                '${sp.category} • ${sp.phone} • ${sp.salonName ?? "Անկախ մասնագետ"}',
                                 style: const TextStyle(color: AdminTheme.textSecondary, fontSize: 13),
                               ),
                               trailing: Row(
@@ -453,7 +1124,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     ),
                                   ),
                                   const SizedBox(width: 12),
-                                  // View Details
+                                  // View Info
                                   IconButton(
                                     icon: const Icon(Icons.info_outline, color: AdminTheme.textSecondary),
                                     onPressed: () => _showSpecialistDetailsDialog(sp),

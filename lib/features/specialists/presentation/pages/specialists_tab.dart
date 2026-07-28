@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
+import '../../../../core/utils/error_formatter.dart';
 import '../../data/specialist_model.dart';
 
 class SpecialistsTab extends StatefulWidget {
@@ -27,7 +28,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   Future<void> _fetchSpecialists() async {
     setState(() => _isLoading = true);
     try {
-      final response = await widget.apiClient.dio.get('/api/admin/specialists');
+      final response = await widget.apiClient.dio.get('/specialists');
       final list = (response.data as List).map((e) => SpecialistModel.fromJson(e as Map<String, dynamic>)).toList();
       setState(() {
         _specialists = list;
@@ -37,7 +38,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Մասնագետների ցուցակը բեռնելիս սխալ․ $e'),
+            content: Text('Մասնագետների ցուցակը բեռնելիս սխալ․ ${ErrorFormatter.format(e)}'),
             backgroundColor: AdminTheme.errorColor,
           ),
         );
@@ -50,7 +51,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     final newBlockedState = !specialist.isBlocked;
     try {
       await widget.apiClient.dio.post(
-        '/api/admin/specialists/${specialist.id}/block',
+        '/specialists/${specialist.id}/block',
         data: {'isBlocked': newBlockedState},
       );
       if (mounted) {
@@ -66,7 +67,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Արգելափակման սխալ․ $e'),
+            content: Text('Արգելափակման սխալ․ ${ErrorFormatter.format(e)}'),
             backgroundColor: AdminTheme.errorColor,
           ),
         );
@@ -150,9 +151,9 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
 
               try {
                 if (isEditing) {
-                  await widget.apiClient.dio.put('/api/admin/specialists/${specialist.id}', data: data);
+                  await widget.apiClient.dio.put('/specialists/${specialist.id}', data: data);
                 } else {
-                  await widget.apiClient.dio.post('/api/admin/specialists', data: data);
+                  await widget.apiClient.dio.post('/specialists', data: data);
                 }
 
                 if (mounted) {
@@ -168,7 +169,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Սխալ․ $e'),
+                      content: Text('Սխալ․ ${ErrorFormatter.format(e)}'),
                       backgroundColor: AdminTheme.errorColor,
                     ),
                   );
@@ -262,6 +263,50 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     }).toList();
   }
 
+  Widget _buildStatusFilterToggle() {
+    final options = [
+      {'value': 'All', 'label': 'Բոլորը'},
+      {'value': 'Active', 'label': 'Ակտիվ'},
+      {'value': 'Blocked', 'label': 'Արգելափակված'},
+    ];
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AdminTheme.darkBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AdminTheme.borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: options.map((opt) {
+          final isSelected = _statusFilter == opt['value'];
+          return InkWell(
+            onTap: () => setState(() => _statusFilter = opt['value']!),
+            borderRadius: BorderRadius.circular(8),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? AdminTheme.accentColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                opt['label']!,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : AdminTheme.textSecondary,
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredSpecialists;
@@ -311,7 +356,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
           // Search & Filters
           Row(
             children: [
-              Expanded(
+              SizedBox(
+                width: 340,
                 child: TextField(
                   onChanged: (val) => setState(() => _searchQuery = val),
                   decoration: const InputDecoration(
@@ -321,15 +367,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                 ),
               ),
               const SizedBox(width: 16),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'All', label: Text('Բոլորը')),
-                  ButtonSegment(value: 'Active', label: Text('Ակտիվ')),
-                  ButtonSegment(value: 'Blocked', label: Text('Արգելափակված')),
-                ],
-                selected: {_statusFilter},
-                onSelectionChanged: (set) => setState(() => _statusFilter = set.first),
-              ),
+              _buildStatusFilterToggle(),
             ],
           ),
           const SizedBox(height: 20),

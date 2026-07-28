@@ -83,7 +83,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                 // Navigation Menu Items
                 _buildNavItem(0, Icons.people_alt_outlined, Icons.people_alt, '1․ Users (Օգտատերեր)'),
-                _buildNavItem(1, Icons.storefront_outlined, Icons.storefront, '2․ Salons (Սալոններ)'),
+                _buildNavItem(1, Icons.storefront_outlined, Icons.storefront, '2․ Salons (Սրահներ)'),
                 _buildNavItem(2, Icons.badge_outlined, Icons.badge, '3․ Specialists (Մասնագետներ)'),
 
                 const Spacer(),

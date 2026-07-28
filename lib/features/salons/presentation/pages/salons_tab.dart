@@ -1,6 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
+import '../../../../core/utils/error_formatter.dart';
+import '../../../../core/services/translation_service.dart';
+import '../../../../core/utils/image_picker_helper.dart';
 import '../../data/salon_model.dart';
 
 class SalonsTab extends StatefulWidget {
@@ -27,7 +31,7 @@ class _SalonsTabState extends State<SalonsTab> {
   Future<void> _fetchSalons() async {
     setState(() => _isLoading = true);
     try {
-      final response = await widget.apiClient.dio.get('/api/admin/salons');
+      final response = await widget.apiClient.dio.get('/salons');
       final list = (response.data as List).map((e) => SalonModel.fromJson(e as Map<String, dynamic>)).toList();
       setState(() {
         _salons = list;
@@ -37,7 +41,7 @@ class _SalonsTabState extends State<SalonsTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Սալոնների ցուցակը բեռնելիս սխալ․ $e'),
+            content: Text('Սրահների ցուցակը բեռնելիս սխալ․ ${ErrorFormatter.format(e)}'),
             backgroundColor: AdminTheme.errorColor,
           ),
         );
@@ -50,7 +54,7 @@ class _SalonsTabState extends State<SalonsTab> {
     final newBlockedState = !salon.isBlocked;
     try {
       await widget.apiClient.dio.post(
-        '/api/admin/salons/${salon.id}/block',
+        '/salons/${salon.id}/block',
         data: {'isBlocked': newBlockedState},
       );
       if (mounted) {
@@ -66,7 +70,7 @@ class _SalonsTabState extends State<SalonsTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Արգելափակման սխալ․ $e'),
+            content: Text('Արգելափակման սխալ․ ${ErrorFormatter.format(e)}'),
             backgroundColor: AdminTheme.errorColor,
           ),
         );
@@ -76,110 +80,759 @@ class _SalonsTabState extends State<SalonsTab> {
 
   void _showSalonModal({SalonModel? salon}) {
     final isEditing = salon != null;
-    final nameController = TextEditingController(text: salon?.name ?? '');
-    final addressController = TextEditingController(text: salon?.address ?? '');
+    
+    // 1. Trilingual Name Controllers
+    final nameHyController = TextEditingController(text: salon?.name ?? '');
+    final nameEnController = TextEditingController();
+    final nameRuController = TextEditingController();
+
+    // 2. Trilingual Address Controllers
+    final addressHyController = TextEditingController(text: salon?.address ?? '');
+    final addressEnController = TextEditingController();
+    final addressRuController = TextEditingController();
+
+    // 3. Trilingual Owner Name Controllers
+    final ownerNameHyController = TextEditingController(text: salon?.ownerName ?? '');
+    final ownerNameEnController = TextEditingController();
+    final ownerNameRuController = TextEditingController();
+
+    // 4. Trilingual Description Controllers
+    final descriptionHyController = TextEditingController(text: salon?.description ?? '');
+    final descriptionEnController = TextEditingController();
+    final descriptionRuController = TextEditingController();
+
     final phoneController = TextEditingController(text: salon?.phone ?? '');
     final emailController = TextEditingController(text: salon?.email ?? '');
-    final descriptionController = TextEditingController(text: salon?.description ?? '');
-    final logoUrlController = TextEditingController(text: salon?.logoUrl ?? '');
+    final workingHoursController = TextEditingController(text: '09:00 - 20:00');
+    final ownerPhoneController = TextEditingController(text: salon?.ownerPhone ?? '');
+    final taxIdController = TextEditingController(text: salon?.taxId ?? '');
+    String? logoBase64OrUrl = salon?.logoUrl;
+
+    String activeLang = 'hy';
+    bool isTranslating = false;
+
+    String selectedCategory = '💅 Մատնահարդարում';
+    final categories = [
+      '💇‍♀️ Վարսավիրանոց',
+      '💅 Մատնահարդարում',
+      '💄 Գեղեցկության սրահ',
+      '💈 Տղամարդկանց սրահ',
+      '🧖‍♀️ Սպա և Մասաժ',
+      '🩺 Կոսմետոլոգիա',
+    ];
+
+    bool isSubmitting = false;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isEditing ? 'Խմբագրել սալոնը' : 'Ստեղծել նոր սալոն'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Սալոնի անվանում *', prefixIcon: Icon(Icons.storefront)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: addressController,
-                decoration: const InputDecoration(labelText: 'Հասցե *', prefixIcon: Icon(Icons.location_on_outlined)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: phoneController,
-                decoration: const InputDecoration(labelText: 'Հեռախոսահամար *', prefixIcon: Icon(Icons.phone_outlined)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: emailController,
-                decoration: const InputDecoration(labelText: 'Էլ․ փոստ', prefixIcon: Icon(Icons.email_outlined)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descriptionController,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Նկարագրություն', prefixIcon: Icon(Icons.description_outlined)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: logoUrlController,
-                decoration: const InputDecoration(labelText: 'Լոգոյի URL (Նկարի հղում)', prefixIcon: Icon(Icons.image_outlined)),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Չեղարկել'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.trim().isEmpty || addressController.text.trim().isEmpty || phoneController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Խնդրում ենք լրացնել պարտադիր դաշտերը (Անվանում, Հասցե, Հեռախոս)')),
-                );
-                return;
-              }
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          TextEditingController activeNameController;
+          TextEditingController activeAddressController;
+          TextEditingController activeOwnerNameController;
+          TextEditingController activeDescController;
+          String langHintSuffix = '';
 
-              final data = {
-                'name': nameController.text.trim(),
-                'address': addressController.text.trim(),
-                'phone': phoneController.text.trim(),
-                'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
-                'description': descriptionController.text.trim().isNotEmpty ? descriptionController.text.trim() : null,
-                'logoUrl': logoUrlController.text.trim().isNotEmpty ? logoUrlController.text.trim() : null,
-              };
+          if (activeLang == 'en') {
+            activeNameController = nameEnController;
+            activeAddressController = addressEnController;
+            activeOwnerNameController = ownerNameEnController;
+            activeDescController = descriptionEnController;
+            langHintSuffix = '(🇬🇧 English)';
+          } else if (activeLang == 'ru') {
+            activeNameController = nameRuController;
+            activeAddressController = addressRuController;
+            activeOwnerNameController = ownerNameRuController;
+            activeDescController = descriptionRuController;
+            langHintSuffix = '(🇷🇺 Русский)';
+          } else {
+            activeNameController = nameHyController;
+            activeAddressController = addressHyController;
+            activeOwnerNameController = ownerNameHyController;
+            activeDescController = descriptionHyController;
+            langHintSuffix = '(🇦🇲 Հայերեն)';
+          }
 
-              Navigator.pop(ctx);
+          Widget buildLangChip(String langCode, String label) {
+            final isSelected = activeLang == langCode;
+            return InkWell(
+              onTap: () => setModalState(() => activeLang = langCode),
+              borderRadius: BorderRadius.circular(8),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isSelected ? AdminTheme.accentColor : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : AdminTheme.textSecondary,
+                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
+              ),
+            );
+          }
 
-              try {
-                if (isEditing) {
-                  await widget.apiClient.dio.put('/api/admin/salons/${salon.id}', data: data);
-                } else {
-                  await widget.apiClient.dio.post('/api/admin/salons', data: data);
-                }
-
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(isEditing ? 'Սալոնը թարմացվեց' : 'Նոր սալոնը հաջողությամբ ստեղծվեց'),
-                      backgroundColor: AdminTheme.successColor,
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: Container(
+              width: 880,
+              constraints: const BoxConstraints(maxWidth: 900, maxHeight: 840),
+              decoration: BoxDecoration(
+                color: AdminTheme.cardBg,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AdminTheme.borderColor, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.5),
+                    blurRadius: 40,
+                    offset: const Offset(0, 16),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Modal Header
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AdminTheme.accentGradientStart.withOpacity(0.15),
+                          AdminTheme.accentGradientEnd.withOpacity(0.05),
+                        ],
+                      ),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                      border: const Border(bottom: BorderSide(color: AdminTheme.borderColor)),
                     ),
-                  );
-                  _fetchSalons();
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Սխալ․ $e'),
-                      backgroundColor: AdminTheme.errorColor,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [AdminTheme.accentGradientStart, AdminTheme.accentGradientEnd],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 28),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isEditing ? 'Խմբագրել Սրահի Պրոֆիլը' : 'Գրանցել Նոր Սրահ (Fresha Business Onboarding)',
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Լրացրեք սրահի եռալեզու (🇦🇲/🇬🇧/🇷🇺) պաշտոնական տվյալները',
+                                style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded, color: AdminTheme.textSecondary),
+                        ),
+                      ],
                     ),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.accentColor),
-            child: Text(isEditing ? 'Թարմացնել' : 'Ստեղծել', style: const TextStyle(color: Colors.white)),
-          ),
-        ],
+                  ),
+
+                  // Modal Form Body
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // TRILINGUAL LANGUAGE SELECTOR TABS & AUTO-TRANSLATE BUTTON
+                          Row(
+                            children: [
+                              const Text(
+                                'ՏՎՅԱԼՆԵՐԻ ԼԵԶՈՒՆ (MULTI-LANG TABS)',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
+                              ),
+                              const Spacer(),
+                              // Language Tabs
+                              Container(
+                                height: 36,
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  color: AdminTheme.darkBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AdminTheme.borderColor),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    buildLangChip('hy', '🇦🇲 Հայերեն'),
+                                    buildLangChip('en', '🇬🇧 English'),
+                                    buildLangChip('ru', '🇷🇺 Русский'),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              // Auto-Translate Action Button (Translates Name, Address, Owner Name, Description)
+                              OutlinedButton.icon(
+                                onPressed: isTranslating
+                                    ? null
+                                    : () async {
+                                        setModalState(() {
+                                          isTranslating = true;
+                                        });
+                                        try {
+                                          final targetLangs = activeLang == 'hy'
+                                              ? ['en', 'ru']
+                                              : (activeLang == 'en' ? ['hy', 'ru'] : ['hy', 'en']);
+
+                                          final nameMap = {'hy': nameHyController, 'en': nameEnController, 'ru': nameRuController};
+                                          final addressMap = {'hy': addressHyController, 'en': addressEnController, 'ru': addressRuController};
+                                          final ownerMap = {'hy': ownerNameHyController, 'en': ownerNameEnController, 'ru': ownerNameRuController};
+                                          final descMap = {'hy': descriptionHyController, 'en': descriptionEnController, 'ru': descriptionRuController};
+
+                                          for (var target in targetLangs) {
+                                            // 1. Name
+                                            if (nameMap[activeLang]!.text.trim().isNotEmpty) {
+                                              nameMap[target]!.text = await TranslationService.translate(
+                                                nameMap[activeLang]!.text,
+                                                targetLang: target,
+                                                sourceLang: activeLang,
+                                              );
+                                            }
+                                            // 2. Address
+                                            if (addressMap[activeLang]!.text.trim().isNotEmpty) {
+                                              addressMap[target]!.text = await TranslationService.translate(
+                                                addressMap[activeLang]!.text,
+                                                targetLang: target,
+                                                sourceLang: activeLang,
+                                              );
+                                            }
+                                            // 3. Owner Name
+                                            if (ownerMap[activeLang]!.text.trim().isNotEmpty) {
+                                              ownerMap[target]!.text = await TranslationService.translate(
+                                                ownerMap[activeLang]!.text,
+                                                targetLang: target,
+                                                sourceLang: activeLang,
+                                              );
+                                            }
+                                            // 4. Description
+                                            if (descMap[activeLang]!.text.trim().isNotEmpty) {
+                                              descMap[target]!.text = await TranslationService.translate(
+                                                descMap[activeLang]!.text,
+                                                targetLang: target,
+                                                sourceLang: activeLang,
+                                              );
+                                            }
+                                          }
+
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('✨ Բոլոր դաշտերը (Անուն, Հասցե, Տիրոջ անուն, Նկարագրություն) ավտո-թարգմանվեցին!'),
+                                              backgroundColor: AdminTheme.successColor,
+                                            ),
+                                          );
+                                        } catch (e) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Թարգմանության սխալ․ $e'), backgroundColor: AdminTheme.errorColor),
+                                          );
+                                        } finally {
+                                          setModalState(() {
+                                            isTranslating = false;
+                                          });
+                                        }
+                                      },
+                                style: OutlinedButton.styleFrom(
+                                  side: const BorderSide(color: AdminTheme.accentColor),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: isTranslating
+                                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AdminTheme.accentColor))
+                                    : const Icon(Icons.auto_awesome, size: 16, color: AdminTheme.accentColor),
+                                label: const Text(
+                                  '⚡ Ավտո-Թարգմանել (Բոլորը)',
+                                  style: TextStyle(fontSize: 11, color: AdminTheme.accentColor, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 16),
+                          const Divider(color: AdminTheme.borderColor),
+                          const SizedBox(height: 16),
+
+                          // Category Selector Chips
+                          const Text(
+                            'ԳՈՐԾՈՒՆԵՈՒԹՅԱՆ ՏԵՍԱԿԸ (CATEGORY)',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, letterSpacing: 1),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: categories.map((cat) {
+                              final isSelected = selectedCategory == cat;
+                              return ChoiceChip(
+                                label: Text(cat),
+                                selected: isSelected,
+                                selectedColor: AdminTheme.accentColor,
+                                backgroundColor: AdminTheme.darkBg,
+                                labelStyle: TextStyle(
+                                  color: isSelected ? Colors.white : AdminTheme.textSecondary,
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                ),
+                                side: BorderSide(
+                                  color: isSelected ? AdminTheme.accentColor : AdminTheme.borderColor,
+                                ),
+                                onSelected: (selected) {
+                                  if (selected) {
+                                    setModalState(() {
+                                      selectedCategory = cat;
+                                    });
+                                  }
+                                },
+                              );
+                            }).toList(),
+                          ),
+
+                          const SizedBox(height: 24),
+                          const Divider(color: AdminTheme.borderColor),
+                          const SizedBox(height: 16),
+
+                          // Two Column Grid for Desktop
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Left Column: Business & Contact Details
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'ՍՐԱՀԻ ՏՎՅԱԼՆԵՐ $langHintSuffix',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    // 1. Trilingual Name Input
+                                    TextField(
+                                      controller: activeNameController,
+                                      decoration: InputDecoration(
+                                        labelText: 'Սրահի անվանում $langHintSuffix *',
+                                        hintText: 'օր․ Beauty Loft Yerevan',
+                                        prefixIcon: const Icon(Icons.storefront_outlined),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: phoneController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Սրահի հեռախոսահամար *',
+                                        hintText: '+374 10 000000',
+                                        prefixIcon: Icon(Icons.phone_outlined),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: emailController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Էլ․ փոստ (Email)',
+                                        hintText: 'info@beautyloft.am',
+                                        prefixIcon: Icon(Icons.email_outlined),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(width: 20),
+
+                              // Right Column: Address & Schedule
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'ՏԵՂԱԴԻՐՔ ԵՎ ԱՇԽԱՏԱՆՔԱՅԻՆ ԺԱԺԵՐ $langHintSuffix',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    // 2. Trilingual Address Input
+                                    TextField(
+                                      controller: activeAddressController,
+                                      decoration: InputDecoration(
+                                        labelText: 'Հասցե (Քաղաք, Փողոց, Շենք) $langHintSuffix *',
+                                        hintText: 'ք․ Երևան, Աբովյան 15',
+                                        prefixIcon: const Icon(Icons.location_on_outlined),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: workingHoursController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Աշխատանքային ժամեր',
+                                        hintText: '09:00 - 20:00 (Ամեն օր)',
+                                        prefixIcon: Icon(Icons.access_time_rounded),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+
+                                    // Base64 Logo File Upload Button
+                                    InkWell(
+                                      onTap: () async {
+                                        final base64Image = await ImagePickerHelper.pickImageAsBase64();
+                                        if (base64Image != null) {
+                                          setModalState(() {
+                                            logoBase64OrUrl = base64Image;
+                                          });
+                                        }
+                                      },
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                        decoration: BoxDecoration(
+                                          color: AdminTheme.darkBg,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: AdminTheme.borderColor),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.cloud_upload_outlined, color: AdminTheme.accentColor, size: 22),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    logoBase64OrUrl != null && logoBase64OrUrl!.isNotEmpty
+                                                        ? 'Լոգոն ընտրված է'
+                                                        : 'Վերբեռնել Սրահի Լոգոն',
+                                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                                                  ),
+                                                  const Text(
+                                                    'Ընտրել նկարը համակարգչից (PNG, JPG, WEBP)',
+                                                    style: TextStyle(fontSize: 11, color: AdminTheme.textSecondary),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const Icon(Icons.attach_file_rounded, color: AdminTheme.textSecondary, size: 18),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 20),
+                          const Divider(color: AdminTheme.borderColor),
+                          const SizedBox(height: 16),
+
+                          // OWNER & LEGAL BUSINESS SECTION
+                          Text(
+                            'ՍԵՓԱԿԱՆԱՏԵՐ ԵՎ ԻՐԱՎԱԲԱՆԱԿԱՆ ՏՎՅԱԼՆԵՐ (OWNER & LEGAL) $langHintSuffix',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              // 3. Trilingual Owner Name Input
+                              Expanded(
+                                child: TextField(
+                                  controller: activeOwnerNameController,
+                                  decoration: InputDecoration(
+                                    labelText: 'Սեփականատիրոջ անուն $langHintSuffix',
+                                    hintText: 'օր․ Անի Մարտիրոսյան',
+                                    prefixIcon: const Icon(Icons.person_outline),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: TextField(
+                                  controller: ownerPhoneController,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Տիրոջ հեռախոս',
+                                    hintText: 'օր․ +374 77 123456',
+                                    prefixIcon: Icon(Icons.phone_android_outlined),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: TextField(
+                                  controller: taxIdController,
+                                  decoration: const InputDecoration(
+                                    labelText: 'ՀՎՀՀ (Tax ID)',
+                                    hintText: 'օր․ 01234567',
+                                    prefixIcon: Icon(Icons.badge_outlined),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          // Live Base64 / Network Logo Preview Box
+                          if (logoBase64OrUrl != null && logoBase64OrUrl!.trim().isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AdminTheme.darkBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AdminTheme.accentColor.withOpacity(0.5)),
+                              ),
+                              child: Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: logoBase64OrUrl!.startsWith('data:image/')
+                                        ? Image.memory(
+                                            base64Decode(logoBase64OrUrl!.split(',').last),
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Container(
+                                              width: 48,
+                                              height: 48,
+                                              color: AdminTheme.borderColor,
+                                              child: const Icon(Icons.broken_image, color: AdminTheme.errorColor, size: 24),
+                                            ),
+                                          )
+                                        : Image.network(
+                                            logoBase64OrUrl!,
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Container(
+                                              width: 48,
+                                              height: 48,
+                                              color: AdminTheme.borderColor,
+                                              child: const Icon(Icons.broken_image, color: AdminTheme.errorColor, size: 24),
+                                            ),
+                                          ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  const Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Լոգոյի նախադիտում (Base64 Logo Ready)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary)),
+                                        Text('Նկարը պատրաստ է սերվերի /logos ֆոլդերում պահվելու', style: TextStyle(fontSize: 11, color: AdminTheme.successColor)),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, color: AdminTheme.errorColor),
+                                    onPressed: () {
+                                      setModalState(() {
+                                        logoBase64OrUrl = null;
+                                      });
+                                    },
+                                    tooltip: 'Ջնջել նկարը',
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          const SizedBox(height: 16),
+
+                          // 4. Trilingual Description Input
+                          Text(
+                            'ՍՐԱՀԻ ՆԿԱՐԱԳՐՈՒԹՅՈՒՆ ԵՎ ԾԱՌԱՅՈՒԹՅՈՒՆՆԵՐ $langHintSuffix',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, letterSpacing: 0.8),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: activeDescController,
+                            maxLines: 3,
+                            decoration: InputDecoration(
+                              labelText: 'Նկարագրություն $langHintSuffix',
+                              hintText: 'Նկարագրեք սրահի մատուցած ծառայությունները, առավելությունները...',
+                              alignLabelWithHint: true,
+                              prefixIcon: const Padding(
+                                padding: EdgeInsets.only(bottom: 30),
+                                child: Icon(Icons.description_outlined),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Modal Footer Actions
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: const BoxDecoration(
+                      color: AdminTheme.darkBg,
+                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+                      border: Border(top: BorderSide(color: AdminTheme.borderColor)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        OutlinedButton(
+                          onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                            side: const BorderSide(color: AdminTheme.borderColor),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Չեղարկել', style: TextStyle(color: AdminTheme.textSecondary)),
+                        ),
+                        const SizedBox(width: 14),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [AdminTheme.accentGradientStart, AdminTheme.accentGradientEnd],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AdminTheme.accentColor.withOpacity(0.4),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ElevatedButton(
+                            onPressed: isSubmitting
+                                ? null
+                                : () async {
+                                    final primaryName = nameHyController.text.trim().isNotEmpty
+                                        ? nameHyController.text.trim()
+                                        : (nameEnController.text.trim().isNotEmpty
+                                            ? nameEnController.text.trim()
+                                            : nameRuController.text.trim());
+
+                                    final primaryAddress = addressHyController.text.trim().isNotEmpty
+                                        ? addressHyController.text.trim()
+                                        : (addressEnController.text.trim().isNotEmpty
+                                            ? addressEnController.text.trim()
+                                            : addressRuController.text.trim());
+
+                                    final primaryOwnerName = ownerNameHyController.text.trim().isNotEmpty
+                                        ? ownerNameHyController.text.trim()
+                                        : (ownerNameEnController.text.trim().isNotEmpty
+                                            ? ownerNameEnController.text.trim()
+                                            : ownerNameRuController.text.trim());
+
+                                    if (primaryName.isEmpty ||
+                                        primaryAddress.isEmpty ||
+                                        phoneController.text.trim().isEmpty) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Խնդրում ենք լրացնել պարտադիր դաշտերը (Անվանում, Հասցե, Հեռախոս)'),
+                                          backgroundColor: AdminTheme.warningColor,
+                                        ),
+                                      );
+                                      return;
+                                    }
+
+                                    setModalState(() {
+                                      isSubmitting = true;
+                                    });
+
+                                    final fullDescParts = [
+                                      '[$selectedCategory | ${workingHoursController.text.trim()}]',
+                                      if (descriptionHyController.text.trim().isNotEmpty) '🇦🇲 HY: ${descriptionHyController.text.trim()}',
+                                      if (descriptionEnController.text.trim().isNotEmpty) '🇬🇧 EN: ${descriptionEnController.text.trim()}',
+                                      if (descriptionRuController.text.trim().isNotEmpty) '🇷🇺 RU: ${descriptionRuController.text.trim()}',
+                                    ];
+                                    final fullDesc = fullDescParts.join('\n');
+
+                                    final data = {
+                                      'name': primaryName,
+                                      'address': primaryAddress,
+                                      'phone': phoneController.text.trim(),
+                                      'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
+                                      'description': fullDesc.isNotEmpty ? fullDesc : null,
+                                      'logoUrl': logoBase64OrUrl != null && logoBase64OrUrl!.trim().isNotEmpty ? logoBase64OrUrl : null,
+                                      'ownerName': primaryOwnerName.isNotEmpty ? primaryOwnerName : null,
+                                      'ownerPhone': ownerPhoneController.text.trim().isNotEmpty ? ownerPhoneController.text.trim() : null,
+                                      'taxId': taxIdController.text.trim().isNotEmpty ? taxIdController.text.trim() : null,
+                                    };
+
+                                    try {
+                                      if (isEditing) {
+                                        await widget.apiClient.dio.put('/salons/${salon.id}', data: data);
+                                      } else {
+                                        await widget.apiClient.dio.post('/salons', data: data);
+                                      }
+
+                                      if (mounted) {
+                                        Navigator.pop(ctx);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(isEditing ? 'Սրահի պրոֆիլը թարմացվեց' : 'Նոր սրահը հաջողությամբ գրանցվեց'),
+                                            backgroundColor: AdminTheme.successColor,
+                                          ),
+                                        );
+                                        _fetchSalons();
+                                      }
+                                    } catch (e) {
+                                      setModalState(() {
+                                        isSubmitting = false;
+                                      });
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Սխալ․ ${ErrorFormatter.format(e)}'),
+                                            backgroundColor: AdminTheme.errorColor,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                  )
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(isEditing ? Icons.save_rounded : Icons.add_business_rounded, color: Colors.white, size: 20),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        isEditing ? 'ՊԱՀՊԱՆԵԼ' : 'ԳՐԱՆՑԵԼ ՍՐԱՀԸ',
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5),
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -205,6 +858,9 @@ class _SalonsTabState extends State<SalonsTab> {
               _detailRow('Հասցե', salon.address),
               _detailRow('Հեռախոս', salon.phone),
               _detailRow('Էլ․ փոստ', salon.email ?? '—'),
+              _detailRow('Սեփականատեր', salon.ownerName ?? '—'),
+              _detailRow('Տիրոջ հեռախոս', salon.ownerPhone ?? '—'),
+              _detailRow('ՀՎՀՀ / Tax ID', salon.taxId ?? '—'),
               _detailRow('Նկարագրություն', salon.description ?? '—'),
               _detailRow('Վարկանիշ', '${salon.rating} (${salon.reviewCount} կարծիք)'),
               _detailRow('Կարգավիճակ', salon.isBlocked ? 'Արգելափակված (Թաքցված)' : 'Ակտիվ (Երևում է)'),
@@ -260,6 +916,50 @@ class _SalonsTabState extends State<SalonsTab> {
     }).toList();
   }
 
+  Widget _buildStatusFilterToggle() {
+    final options = [
+      {'value': 'All', 'label': 'Բոլորը'},
+      {'value': 'Active', 'label': 'Ակտիվ'},
+      {'value': 'Blocked', 'label': 'Արգելափակված'},
+    ];
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AdminTheme.darkBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AdminTheme.borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: options.map((opt) {
+          final isSelected = _statusFilter == opt['value'];
+          return InkWell(
+            onTap: () => setState(() => _statusFilter = opt['value']!),
+            borderRadius: BorderRadius.circular(8),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? AdminTheme.accentColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                opt['label']!,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : AdminTheme.textSecondary,
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredSalons;
@@ -276,11 +976,11 @@ class _SalonsTabState extends State<SalonsTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Սալոնների Կառավարում',
+                    'Սրահների Կառավարում',
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
                   ),
                   Text(
-                    'Ընդհանուր՝ ${_salons.length} սալոն',
+                    'Ընդհանուր՝ ${_salons.length} սրահ',
                     style: const TextStyle(fontSize: 13, color: AdminTheme.textSecondary),
                   ),
                 ],
@@ -289,7 +989,7 @@ class _SalonsTabState extends State<SalonsTab> {
               ElevatedButton.icon(
                 onPressed: () => _showSalonModal(),
                 icon: const Icon(Icons.add, color: Colors.white),
-                label: const Text('ՍՏԵՂԾԵԼ ՆՈՐ ՍԱԼՈՆ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                label: const Text('ՍՏԵՂԾԵԼ ՆՈՐ ՍՐԱՀ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AdminTheme.accentColor,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -309,7 +1009,8 @@ class _SalonsTabState extends State<SalonsTab> {
           // Search & Filter
           Row(
             children: [
-              Expanded(
+              SizedBox(
+                width: 340,
                 child: TextField(
                   onChanged: (val) => setState(() => _searchQuery = val),
                   decoration: const InputDecoration(
@@ -319,15 +1020,7 @@ class _SalonsTabState extends State<SalonsTab> {
                 ),
               ),
               const SizedBox(width: 16),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'All', label: Text('Բոլորը')),
-                  ButtonSegment(value: 'Active', label: Text('Ակտիվ')),
-                  ButtonSegment(value: 'Blocked', label: Text('Արգելափակված')),
-                ],
-                selected: {_statusFilter},
-                onSelectionChanged: (set) => setState(() => _statusFilter = set.first),
-              ),
+              _buildStatusFilterToggle(),
             ],
           ),
           const SizedBox(height: 20),
@@ -339,7 +1032,7 @@ class _SalonsTabState extends State<SalonsTab> {
                 : filtered.isEmpty
                     ? const Center(
                         child: Text(
-                          'Սալոններ չեն գտնվել',
+                          'Սրահներ չեն գտնվել',
                           style: TextStyle(color: AdminTheme.textSecondary, fontSize: 16),
                         ),
                       )

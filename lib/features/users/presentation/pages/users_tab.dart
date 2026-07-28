@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
+import '../../../../core/utils/error_formatter.dart';
 import '../../data/user_model.dart';
 
 class UsersTab extends StatefulWidget {
@@ -27,7 +28,7 @@ class _UsersTabState extends State<UsersTab> {
   Future<void> _fetchUsers() async {
     setState(() => _isLoading = true);
     try {
-      final response = await widget.apiClient.dio.get('/api/admin/users');
+      final response = await widget.apiClient.dio.get('/users');
       final list = (response.data as List).map((e) => UserModel.fromJson(e as Map<String, dynamic>)).toList();
       setState(() {
         _users = list;
@@ -37,7 +38,7 @@ class _UsersTabState extends State<UsersTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Օգտատերերի ցուցակը բեռնելիս սխալ․ $e'),
+            content: Text('Օգտատերերի ցուցակը բեռնելիս սխալ․ ${ErrorFormatter.format(e)}'),
             backgroundColor: AdminTheme.errorColor,
           ),
         );
@@ -50,7 +51,7 @@ class _UsersTabState extends State<UsersTab> {
     final newBlockedState = !user.isBlocked;
     try {
       await widget.apiClient.dio.post(
-        '/api/admin/users/${user.id}/block',
+        '/users/${user.id}/block',
         data: {'isBlocked': newBlockedState},
       );
       if (mounted) {
@@ -66,7 +67,7 @@ class _UsersTabState extends State<UsersTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Արգելափակման սխալ․ $e'),
+            content: Text('Արգելափակման սխալ․ ${ErrorFormatter.format(e)}'),
             backgroundColor: AdminTheme.errorColor,
           ),
         );
@@ -112,7 +113,7 @@ class _UsersTabState extends State<UsersTab> {
               Navigator.pop(ctx);
               try {
                 await widget.apiClient.dio.post(
-                  '/api/admin/users/${user.id}/password',
+                  '/users/${user.id}/password',
                   data: {'newPassword': newPass},
                 );
                 if (mounted) {
@@ -127,7 +128,7 @@ class _UsersTabState extends State<UsersTab> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Գաղտնաբառի փոփոխման սխալ․ $e'),
+                      content: Text('Գաղտնաբառի փոփոխման սխալ․ ${ErrorFormatter.format(e)}'),
                       backgroundColor: AdminTheme.errorColor,
                     ),
                   );
@@ -219,6 +220,50 @@ class _UsersTabState extends State<UsersTab> {
     }).toList();
   }
 
+  Widget _buildStatusFilterToggle() {
+    final options = [
+      {'value': 'All', 'label': 'Բոլորը'},
+      {'value': 'Active', 'label': 'Ակտիվ'},
+      {'value': 'Blocked', 'label': 'Արգելափակված'},
+    ];
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AdminTheme.darkBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AdminTheme.borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: options.map((opt) {
+          final isSelected = _statusFilter == opt['value'];
+          return InkWell(
+            onTap: () => setState(() => _statusFilter = opt['value']!),
+            borderRadius: BorderRadius.circular(8),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? AdminTheme.accentColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                opt['label']!,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : AdminTheme.textSecondary,
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredUsers;
@@ -257,7 +302,8 @@ class _UsersTabState extends State<UsersTab> {
           // Filters Bar
           Row(
             children: [
-              Expanded(
+              SizedBox(
+                width: 340,
                 child: TextField(
                   onChanged: (val) => setState(() => _searchQuery = val),
                   decoration: const InputDecoration(
@@ -267,18 +313,7 @@ class _UsersTabState extends State<UsersTab> {
                 ),
               ),
               const SizedBox(width: 16),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'All', label: Text('Բոլորը')),
-                  ButtonSegment(value: 'Active', label: Text('Ակտիվ')),
-                  ButtonSegment(value: 'Blocked', label: Text('Արգելափակված')),
-                ],
-                selected: {_statusFilter},
-                onSelectionChanged: (set) => setState(() => _statusFilter = set.first),
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
+              _buildStatusFilterToggle(),
             ],
           ),
           const SizedBox(height: 20),

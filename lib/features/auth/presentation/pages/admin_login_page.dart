@@ -31,7 +31,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
     try {
       final response = await widget.apiClient.dio.post(
-        '/auth/admin/login',
+        '/auth/login',
         data: {
           'username': _usernameController.text.trim(),
           'password': _passwordController.text.trim(),

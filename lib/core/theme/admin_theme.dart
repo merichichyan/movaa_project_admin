@@ -23,7 +23,6 @@ class AdminTheme {
         primary: accentColor,
         secondary: accentGradientEnd,
         surface: cardBg,
-        background: darkBg,
         error: errorColor,
         onBackground: textPrimary,
         onSurface: textPrimary,

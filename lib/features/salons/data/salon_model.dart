@@ -6,6 +6,9 @@ class SalonModel {
   final String? email;
   final String? description;
   final String? logoUrl;
+  final String? ownerName;
+  final String? ownerPhone;
+  final String? taxId;
   final double rating;
   final int reviewCount;
   final bool isBlocked;
@@ -20,6 +23,9 @@ class SalonModel {
     this.email,
     this.description,
     this.logoUrl,
+    this.ownerName,
+    this.ownerPhone,
+    this.taxId,
     required this.rating,
     required this.reviewCount,
     required this.isBlocked,
@@ -36,6 +42,9 @@ class SalonModel {
       email: json['email']?.toString(),
       description: json['description']?.toString(),
       logoUrl: json['logoUrl']?.toString(),
+      ownerName: json['ownerName']?.toString(),
+      ownerPhone: json['ownerPhone']?.toString(),
+      taxId: json['taxId']?.toString(),
       rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
       reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
       isBlocked: json['isBlocked'] == true,

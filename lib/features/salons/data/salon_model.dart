@@ -1,6 +1,7 @@
 class SalonModel {
   final String id;
   final String name;
+  final String? category;
   final String address;
   final String phone;
   final String? email;
@@ -18,6 +19,7 @@ class SalonModel {
   SalonModel({
     required this.id,
     required this.name,
+    this.category,
     required this.address,
     required this.phone,
     this.email,
@@ -37,6 +39,7 @@ class SalonModel {
     return SalonModel(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
+      category: json['category']?.toString(),
       address: json['address']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
       email: json['email']?.toString(),

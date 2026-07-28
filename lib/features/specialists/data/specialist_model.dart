@@ -39,6 +39,18 @@ class SpecialistModel {
     this.updatedAt,
   });
 
+  String get nameHy => name;
+  String get nameEn => '';
+  String get nameRu => '';
+
+  String get jobTitleHy => jobTitle ?? '';
+  String get jobTitleEn => '';
+  String get jobTitleRu => '';
+
+  String get bioHy => bio ?? '';
+  String get bioEn => '';
+  String get bioRu => '';
+
   factory SpecialistModel.fromJson(Map<String, dynamic> json) {
     return SpecialistModel(
       id: json['id']?.toString() ?? '',

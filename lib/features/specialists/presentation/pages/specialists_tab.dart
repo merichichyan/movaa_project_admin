@@ -20,6 +20,7 @@ class SpecialistsTab extends StatefulWidget {
 class _SpecialistsTabState extends State<SpecialistsTab> {
   List<SpecialistModel> _specialists = [];
   List<SalonModel> _salons = [];
+  List<dynamic> _dbCategories = [];
   bool _isLoading = true;
   String _searchQuery = '';
   String _statusFilter = 'All'; // All, Active, Blocked
@@ -29,6 +30,18 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     super.initState();
     _fetchSpecialists();
     _fetchSalons();
+    _fetchDbCategories();
+  }
+
+  Future<void> _fetchDbCategories() async {
+    try {
+      final response = await widget.apiClient.dio.get('/categories');
+      if (mounted && response.data is List) {
+        setState(() {
+          _dbCategories = response.data as List;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _fetchSpecialists() async {
@@ -91,23 +104,27 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     }
   }
 
-  void _showSpecialistModal({SpecialistModel? specialist}) {
+  Future<void> _showSpecialistModal({SpecialistModel? specialist}) async {
+    if (_dbCategories.isEmpty) {
+      await _fetchDbCategories();
+    }
+
     final isEditing = specialist != null;
 
     // 1. Trilingual Name Controllers
-    final nameHyController = TextEditingController(text: specialist?.name ?? '');
-    final nameEnController = TextEditingController();
-    final nameRuController = TextEditingController();
+    final nameHyController = TextEditingController(text: specialist?.nameHy ?? specialist?.name ?? '');
+    final nameEnController = TextEditingController(text: specialist?.nameEn ?? '');
+    final nameRuController = TextEditingController(text: specialist?.nameRu ?? '');
 
     // 2. Trilingual JobTitle Controllers
-    final jobTitleHyController = TextEditingController(text: specialist?.jobTitle ?? '');
-    final jobTitleEnController = TextEditingController();
-    final jobTitleRuController = TextEditingController();
+    final jobTitleHyController = TextEditingController(text: specialist?.jobTitleHy ?? specialist?.jobTitle ?? '');
+    final jobTitleEnController = TextEditingController(text: specialist?.jobTitleEn ?? '');
+    final jobTitleRuController = TextEditingController(text: specialist?.jobTitleRu ?? '');
 
     // 3. Trilingual Bio Controllers
-    final bioHyController = TextEditingController(text: specialist?.bio ?? '');
-    final bioEnController = TextEditingController();
-    final bioRuController = TextEditingController();
+    final bioHyController = TextEditingController(text: specialist?.bioHy ?? specialist?.bio ?? '');
+    final bioEnController = TextEditingController(text: specialist?.bioEn ?? '');
+    final bioRuController = TextEditingController(text: specialist?.bioRu ?? '');
 
     final phoneController = TextEditingController(text: specialist?.phone ?? '');
     final emailController = TextEditingController(text: specialist?.email ?? '');
@@ -122,16 +139,18 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     String activeLang = 'hy';
     bool isTranslating = false;
 
-    String selectedCategory = specialist?.category ?? '💇‍♀️ Վարսավիր';
-    final categories = [
-      '💇‍♀️ Վարսավիր',
-      '💅 Մատնահարդար',
-      '💄 Դիմահարդար / Մակիյաժ',
-      '💈 Barber (Տղամարդկանց)',
-      '🧖‍♀️ Սպա / Մասաժիստ',
-      '🩺 Կոսմետոլոգ',
-      '👁️ Հոնքեր և Թարթիչներ',
-    ];
+    final categories = _dbCategories.isNotEmpty
+        ? _dbCategories.map((c) => (c['nameHy'] ?? c['name'] ?? '').toString()).where((s) => s.isNotEmpty).toList()
+        : [
+            'Վարսավիր',
+            'Մատնահարդար',
+            'Գեղեցկություն',
+            'Barber Shop',
+            'Սպա / Մասաժ',
+            'Կոսմետոլոգիա',
+          ];
+
+    String selectedCategory = (specialist != null && specialist.category.isNotEmpty) ? specialist.category : categories.first;
 
     bool isSubmitting = false;
 

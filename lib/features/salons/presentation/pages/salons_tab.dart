@@ -18,6 +18,7 @@ class SalonsTab extends StatefulWidget {
 
 class _SalonsTabState extends State<SalonsTab> {
   List<SalonModel> _salons = [];
+  List<dynamic> _dbCategories = [];
   bool _isLoading = true;
   String _searchQuery = '';
   String _statusFilter = 'All'; // All, Active, Blocked
@@ -26,6 +27,18 @@ class _SalonsTabState extends State<SalonsTab> {
   void initState() {
     super.initState();
     _fetchSalons();
+    _fetchDbCategories();
+  }
+
+  Future<void> _fetchDbCategories() async {
+    try {
+      final response = await widget.apiClient.dio.get('/categories');
+      if (mounted && response.data is List) {
+        setState(() {
+          _dbCategories = response.data as List;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _fetchSalons() async {
@@ -78,7 +91,10 @@ class _SalonsTabState extends State<SalonsTab> {
     }
   }
 
-  void _showSalonModal({SalonModel? salon}) {
+  Future<void> _showSalonModal({SalonModel? salon}) async {
+    if (_dbCategories.isEmpty) {
+      await _fetchDbCategories();
+    }
     final isEditing = salon != null;
     
     // 1. Trilingual Name Controllers
@@ -111,15 +127,18 @@ class _SalonsTabState extends State<SalonsTab> {
     String activeLang = 'hy';
     bool isTranslating = false;
 
-    String selectedCategory = '💅 Մատնահարդարում';
-    final categories = [
-      '💇‍♀️ Վարսավիրանոց',
-      '💅 Մատնահարդարում',
-      '💄 Գեղեցկության սրահ',
-      '💈 Տղամարդկանց սրահ',
-      '🧖‍♀️ Սպա և Մասաժ',
-      '🩺 Կոսմետոլոգիա',
-    ];
+    final categories = _dbCategories.isNotEmpty
+        ? _dbCategories.map((c) => (c['nameHy'] ?? c['name'] ?? '').toString()).where((s) => s.isNotEmpty).toList()
+        : [
+            'Վարսավիրանոց',
+            'Մատնահարդարում',
+            'Գեղեցկության սրահ',
+            'Տղամարդկանց սրահ',
+            'Սպա և Մասաժ',
+            'Կոսմետոլոգիա',
+          ];
+
+    String selectedCategory = (salon != null && (salon.category?.isNotEmpty ?? false)) ? salon.category! : categories.first;
 
     bool isSubmitting = false;
 

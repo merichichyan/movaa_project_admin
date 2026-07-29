@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
 import '../../../categories/presentation/pages/categories_tab.dart';
+import '../../../offers/presentation/pages/offers_tab.dart';
 import '../../../salons/presentation/pages/salons_tab.dart';
 import '../../../specialists/presentation/pages/specialists_tab.dart';
 import '../../../users/presentation/pages/users_tab.dart';
@@ -87,6 +88,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 _buildNavItem(1, Icons.storefront_outlined, Icons.storefront, '2․ Salons (Սրահներ)'),
                 _buildNavItem(2, Icons.badge_outlined, Icons.badge, '3․ Specialists (Մասնագետներ)'),
                 _buildNavItem(3, Icons.category_outlined, Icons.category, '4․ Categories (Կատեգորիաներ)'),
+                _buildNavItem(4, Icons.local_offer_outlined, Icons.local_offer, '5․ Offers (Զեղչեր)'),
 
                 const Spacer(),
 
@@ -162,6 +164,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 SalonsTab(apiClient: widget.apiClient),
                 SpecialistsTab(apiClient: widget.apiClient),
                 CategoriesTab(apiClient: widget.apiClient),
+                OffersTab(apiClient: widget.apiClient),
               ],
             ),
           ),

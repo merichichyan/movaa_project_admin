@@ -768,22 +768,28 @@ class _SalonsTabState extends State<SalonsTab> {
                                       isSubmitting = true;
                                     });
 
-                                    final fullDescParts = [
-                                      '[$selectedCategory | ${workingHoursController.text.trim()}]',
-                                      if (descriptionHyController.text.trim().isNotEmpty) '🇦🇲 HY: ${descriptionHyController.text.trim()}',
-                                      if (descriptionEnController.text.trim().isNotEmpty) '🇬🇧 EN: ${descriptionEnController.text.trim()}',
-                                      if (descriptionRuController.text.trim().isNotEmpty) '🇷🇺 RU: ${descriptionRuController.text.trim()}',
-                                    ];
-                                    final fullDesc = fullDescParts.join('\n');
-
                                     final data = {
                                       'name': primaryName,
+                                      'nameHy': nameHyController.text.trim().isNotEmpty ? nameHyController.text.trim() : primaryName,
+                                      'nameEn': nameEnController.text.trim().isNotEmpty ? nameEnController.text.trim() : primaryName,
+                                      'nameRu': nameRuController.text.trim().isNotEmpty ? nameRuController.text.trim() : primaryName,
                                       'address': primaryAddress,
+                                      'addressHy': addressHyController.text.trim().isNotEmpty ? addressHyController.text.trim() : primaryAddress,
+                                      'addressEn': addressEnController.text.trim().isNotEmpty ? addressEnController.text.trim() : primaryAddress,
+                                      'addressRu': addressRuController.text.trim().isNotEmpty ? addressRuController.text.trim() : primaryAddress,
                                       'phone': phoneController.text.trim(),
                                       'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
-                                      'description': fullDesc.isNotEmpty ? fullDesc : null,
+                                      'description': descriptionHyController.text.trim().isNotEmpty ? descriptionHyController.text.trim() : (descriptionEnController.text.trim().isNotEmpty ? descriptionEnController.text.trim() : descriptionRuController.text.trim()),
+                                      'descriptionHy': descriptionHyController.text.trim().isNotEmpty ? descriptionHyController.text.trim() : null,
+                                      'descriptionEn': descriptionEnController.text.trim().isNotEmpty ? descriptionEnController.text.trim() : null,
+                                      'descriptionRu': descriptionRuController.text.trim().isNotEmpty ? descriptionRuController.text.trim() : null,
+                                      'category': selectedCategory,
+                                      'workingHours': workingHoursController.text.trim().isNotEmpty ? workingHoursController.text.trim() : null,
                                       'logoUrl': logoBase64OrUrl != null && logoBase64OrUrl!.trim().isNotEmpty ? logoBase64OrUrl : null,
                                       'ownerName': primaryOwnerName.isNotEmpty ? primaryOwnerName : null,
+                                      'ownerNameHy': ownerNameHyController.text.trim().isNotEmpty ? ownerNameHyController.text.trim() : (primaryOwnerName.isNotEmpty ? primaryOwnerName : null),
+                                      'ownerNameEn': ownerNameEnController.text.trim().isNotEmpty ? ownerNameEnController.text.trim() : (primaryOwnerName.isNotEmpty ? primaryOwnerName : null),
+                                      'ownerNameRu': ownerNameRuController.text.trim().isNotEmpty ? ownerNameRuController.text.trim() : (primaryOwnerName.isNotEmpty ? primaryOwnerName : null),
                                       'ownerPhone': ownerPhoneController.text.trim().isNotEmpty ? ownerPhoneController.text.trim() : null,
                                       'taxId': taxIdController.text.trim().isNotEmpty ? taxIdController.text.trim() : null,
                                     };

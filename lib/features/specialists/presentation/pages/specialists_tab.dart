@@ -763,23 +763,25 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                       isSubmitting = true;
                                     });
 
-                                    final fullBioParts = [
-                                      if (bioHyController.text.trim().isNotEmpty) '🇦🇲 HY: ${bioHyController.text.trim()}',
-                                      if (bioEnController.text.trim().isNotEmpty) '🇬🇧 EN: ${bioEnController.text.trim()}',
-                                      if (bioRuController.text.trim().isNotEmpty) '🇷🇺 RU: ${bioRuController.text.trim()}',
-                                    ];
-                                    final fullBio = fullBioParts.join('\n');
-
                                     final data = {
                                       'name': primaryName,
+                                      'nameHy': nameHyController.text.trim().isNotEmpty ? nameHyController.text.trim() : primaryName,
+                                      'nameEn': nameEnController.text.trim().isNotEmpty ? nameEnController.text.trim() : primaryName,
+                                      'nameRu': nameRuController.text.trim().isNotEmpty ? nameRuController.text.trim() : primaryName,
                                       'jobTitle': primaryJobTitle.isNotEmpty ? primaryJobTitle : null,
+                                      'jobTitleHy': jobTitleHyController.text.trim().isNotEmpty ? jobTitleHyController.text.trim() : (primaryJobTitle.isNotEmpty ? primaryJobTitle : null),
+                                      'jobTitleEn': jobTitleEnController.text.trim().isNotEmpty ? jobTitleEnController.text.trim() : (primaryJobTitle.isNotEmpty ? primaryJobTitle : null),
+                                      'jobTitleRu': jobTitleRuController.text.trim().isNotEmpty ? jobTitleRuController.text.trim() : (primaryJobTitle.isNotEmpty ? primaryJobTitle : null),
                                       'category': selectedCategory,
                                       'phone': phoneController.text.trim(),
                                       'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
                                       'salonId': selectedSalonId,
                                       'salonName': selectedSalonName,
                                       'avatarUrl': avatarBase64OrUrl != null && avatarBase64OrUrl!.trim().isNotEmpty ? avatarBase64OrUrl : null,
-                                      'bio': fullBio.isNotEmpty ? fullBio : null,
+                                      'bio': bioHyController.text.trim().isNotEmpty ? bioHyController.text.trim() : (bioEnController.text.trim().isNotEmpty ? bioEnController.text.trim() : bioRuController.text.trim()),
+                                      'bioHy': bioHyController.text.trim().isNotEmpty ? bioHyController.text.trim() : null,
+                                      'bioEn': bioEnController.text.trim().isNotEmpty ? bioEnController.text.trim() : null,
+                                      'bioRu': bioRuController.text.trim().isNotEmpty ? bioRuController.text.trim() : null,
                                       'experienceYears': int.tryParse(experienceYearsController.text.trim()) ?? 0,
                                       'workingHours': workingHoursController.text.trim().isNotEmpty ? workingHoursController.text.trim() : null,
                                       'commissionRate': double.tryParse(commissionRateController.text.trim()) ?? 0.0,

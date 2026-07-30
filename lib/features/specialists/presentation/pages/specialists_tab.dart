@@ -1151,6 +1151,12 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     onPressed: () => _showSpecialistDetailsDialog(sp),
                                     tooltip: 'Տեսնել տվյալները',
                                   ),
+                                  // Manage Specialist Services
+                                  IconButton(
+                                    icon: const Icon(Icons.design_services_rounded, color: Color(0xFF965EFF)),
+                                    onPressed: () => _showSpecialistServicesManagerDialog(sp),
+                                    tooltip: 'Ծառայությունների կառավարում (Ավելացնել/Փոփոխել/Ջնջել)',
+                                  ),
                                   // Edit Specialist
                                   IconButton(
                                     icon: const Icon(Icons.edit_outlined, color: AdminTheme.accentColor),
@@ -1175,6 +1181,393 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
           ),
         ],
       ),
+    );
+  }
+
+  String _transliterateToEn(String input) {
+    const map = {
+      'ա': 'a', 'բ': 'b', 'գ': 'g', 'դ': 'd', 'ե': 'e', 'զ': 'z', 'է': 'e', 'ը': 'y',
+      'թ': 't', 'ժ': 'zh', 'ի': 'i', 'լ': 'l', 'խ': 'kh', 'ծ': 'ts', 'կ': 'k', 'հ': 'h',
+      'ձ': 'dz', 'ղ': 'gh', 'ճ': 'ch', 'մ': 'm', 'յ': 'y', 'ն': 'n', 'շ': 'sh', 'ո': 'o',
+      'չ': 'ch', 'պ': 'p', 'ջ': 'j', 'ռ': 'r', 'ս': 's', 'վ': 'v', 'տ': 't', 'ր': 'r',
+      'ց': 'ts', 'ու': 'u', 'փ': 'p', 'ք': 'k', 'և': 'ev', 'օ': 'o', 'ֆ': 'f',
+      'Ա': 'A', 'Բ': 'B', 'Գ': 'G', 'Դ': 'D', 'Ե': 'E', 'Զ': 'Z', 'Է': 'E', 'Ը': 'Y',
+      'Թ': 'T', 'Ժ': 'Zh', 'Ի': 'I', 'Լ': 'L', 'Խ': 'Kh', 'Ծ': 'Ts', 'Կ': 'K', 'Հ': 'H',
+      'Ձ': 'Dz', 'Ղ': 'Gh', 'Ճ': 'Ch', 'Մ': 'M', 'Յ': 'Y', 'Ն': 'N', 'Շ': 'Sh', 'Ո': 'O',
+      'Չ': 'Ch', 'Պ': 'P', 'Ջ': 'J', 'Ռ': 'R', 'Ս': 'S', 'Վ': 'V', 'Տ': 'T', 'Ր': 'R',
+      'Ց': 'Ts', 'ՈՒ': 'U', 'Փ': 'P', 'Ք': 'K', 'Օ': 'O', 'Ֆ': 'F',
+    };
+    String result = input;
+    map.forEach((arm, lat) {
+      result = result.replaceAll(arm, lat);
+    });
+    return result;
+  }
+
+  String _transliterateToRu(String input) {
+    const map = {
+      'ա': 'а', 'բ': 'б', 'գ': 'г', 'դ': 'д', 'ե': 'е', 'զ': 'з', 'է': 'э', 'ը': 'ы',
+      'թ': 'т', 'ժ': 'ж', 'ի': 'и', 'լ': 'л', 'խ': 'х', 'ծ': 'ц', 'կ': 'к', 'հ': 'х',
+      'ձ': 'дз', 'ղ': 'г', 'ճ': 'ч', 'մ': 'м', 'յ': 'й', 'ն': 'н', 'շ': 'ш', 'ո': 'о',
+      'չ': 'ч', 'պ': 'п', 'ջ': 'дж', 'ռ': 'р', 'ս': 'с', 'վ': 'в', 'տ': 'т', 'ր': 'р',
+      'ց': 'ц', 'ու': 'у', 'փ': 'п', 'ք': 'к', 'և': 'ев', 'օ': 'о', 'ֆ': 'ф',
+      'Ա': 'А', 'Բ': 'Б', 'Գ': 'Г', 'Դ': 'Д', 'Ե': 'Е', 'Զ': 'З', 'Է': 'Э', 'Ը': 'Ы',
+      'Թ': 'Т', 'Ժ': 'Ж', 'Ի': 'И', 'Լ': 'Л', 'Խ': 'Х', 'Ծ': 'Ц', 'Կ': 'К', 'Հ': 'Х',
+      'Ձ': 'Дз', 'Ղ': 'Г', 'Ճ': 'Ч', 'Մ': 'М', 'Յ': 'Й', 'Ն': 'Н', 'Շ': 'Ш', 'Ո': 'О',
+      'Չ': 'Ч', 'Պ': 'П', 'Ջ': 'Дж', 'Ռ': 'Р', 'Ս': 'С', 'Վ': 'В', 'Տ': 'Т', 'Ր': 'Р',
+      'Ց': 'Ц', 'ՈՒ': 'У', 'Փ': 'П', 'Ք': 'К', 'Օ': 'О', 'Ֆ': 'Ф',
+    };
+    String result = input;
+    map.forEach((arm, cyr) {
+      result = result.replaceAll(arm, cyr);
+    });
+    return result;
+  }
+
+  Future<void> _saveServicesToBackendApi(dynamic sp, List<Map<String, dynamic>> servicesList) async {
+    try {
+      final payload = {
+        'name': sp.name,
+        'category': sp.category,
+        'phone': sp.phone,
+        'jobTitle': sp.jobTitle,
+        'email': sp.email,
+        'salonId': sp.salonId,
+        'salonName': sp.salonName,
+        'avatarUrl': sp.avatarUrl,
+        'bio': sp.bio,
+        'experienceYears': sp.experienceYears,
+        'workingHours': sp.workingHours,
+        'commissionRate': sp.commissionRate,
+        'servicesJson': jsonEncode(servicesList),
+      };
+
+      await widget.apiClient.dio.put('/specialists/${sp.id}', data: payload);
+      _fetchSpecialists();
+    } catch (e) {
+      print('Error saving specialist services to backend: $e');
+    }
+  }
+
+  void _showAdminAddEditServiceModal(Map<String, dynamic>? service, Function(Map<String, dynamic>) onSave) {
+    final titleHyCtrl = TextEditingController(text: service?['titleHy'] ?? '');
+    final titleEnCtrl = TextEditingController(text: service?['titleEn'] ?? '');
+    final titleRuCtrl = TextEditingController(text: service?['titleRu'] ?? '');
+    final priceCtrl = TextEditingController(text: service?['price'] ?? '');
+    final durationCtrl = TextEditingController(text: service?['duration'] ?? '');
+
+    void autoTranslateServices(StateSetter dialogSetState) {
+      final hy = titleHyCtrl.text.trim();
+      final en = titleEnCtrl.text.trim();
+      final ru = titleRuCtrl.text.trim();
+
+      final sourceText = hy.isNotEmpty ? hy : (en.isNotEmpty ? en : ru);
+      if (sourceText.isEmpty) return;
+
+      final dict = {
+        'ամրեցում': {'en': 'Nail Strengthening', 'ru': 'Укрепление ногтей'},
+        'ամրացում': {'en': 'Nail Strengthening', 'ru': 'Укрепление ногтей'},
+        'լիցք': {'en': 'Refill', 'ru': 'Коррекция'},
+        'աճեցում': {'en': 'Extension', 'ru': 'Наращивание'},
+        'ձևավորում': {'en': 'Shaping & Design', 'ru': 'Оформление и дизайн'},
+        'մաքրում': {'en': 'Cleansing', 'ru': 'Чистка'},
+        'վարսահարդարում': {'en': 'Haircut & Styling', 'ru': 'Стрижка и укладка'},
+        'մատնահարդարում': {'en': 'Manicure', 'ru': 'Маникюр'},
+        'պեդիկյուր': {'en': 'Pedicure', 'ru': 'Педикюр'},
+        'մազերի ներկում': {'en': 'Hair Coloring', 'ru': 'Окрашивание волос'},
+        'դիմահարդարում': {'en': 'Makeup', 'ru': 'Макияж'},
+        'մասաժ': {'en': 'Massage', 'ru': 'Массаж'},
+        'եղունգների աճեցում': {'en': 'Nail Extension', 'ru': 'Наращивание ногтей'},
+        'մազահեռացում': {'en': 'Depilation', 'ru': 'Депиляция'},
+        'լազերային էպիլյացիա': {'en': 'Laser Hair Removal', 'ru': 'Лазерная эпиляция'},
+        'կոսմետոլոգիա': {'en': 'Cosmetology', 'ru': 'Косметология'},
+        'պիլինգ': {'en': 'Peeling', 'ru': 'Пилинг'},
+        'խնամք': {'en': 'Care Treatment', 'ru': 'Уход'},
+        'հոնքեր': {'en': 'Eyebrows', 'ru': 'Брови'},
+        'թարթիչներ': {'en': 'Eyelashes', 'ru': 'Ресницы'},
+      };
+
+      String key = sourceText.toLowerCase();
+      String? matchedEn;
+      String? matchedRu;
+
+      for (var entry in dict.entries) {
+        if (key.contains(entry.key)) {
+          matchedEn = entry.value['en'];
+          matchedRu = entry.value['ru'];
+          break;
+        }
+      }
+
+      String autoEn = matchedEn ?? _transliterateToEn(sourceText);
+      String autoRu = matchedRu ?? _transliterateToRu(sourceText);
+
+      dialogSetState(() {
+        if (titleHyCtrl.text.isEmpty) titleHyCtrl.text = sourceText;
+        titleEnCtrl.text = autoEn;
+        titleRuCtrl.text = autoRu;
+      });
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, dialogSetState) {
+          return AlertDialog(
+            backgroundColor: AdminTheme.cardBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    service == null ? 'Ավելացնել Նոր Ծառայություն' : 'Խմբագրել Ծառայությունը',
+                    style: const TextStyle(color: AdminTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => autoTranslateServices(dialogSetState),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AdminTheme.accentColor),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  icon: const Icon(Icons.auto_awesome, size: 14, color: AdminTheme.accentColor),
+                  label: const Text(
+                    '⚡ Ավտո-Թարգմանել',
+                    style: TextStyle(fontSize: 10, color: AdminTheme.accentColor, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: titleHyCtrl,
+                    decoration: const InputDecoration(labelText: 'Անվանում (🇦🇲 Հայերեն) *'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: titleEnCtrl,
+                    decoration: const InputDecoration(labelText: 'Անվանում (🇬🇧 Անգլերեն)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: titleRuCtrl,
+                    decoration: const InputDecoration(labelText: 'Անվանում (🇷🇺 Ռուսերեն)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: priceCtrl,
+                    decoration: const InputDecoration(labelText: 'Գին (օր․ AMD 8,000) *'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: durationCtrl,
+                    decoration: const InputDecoration(labelText: 'Տևողություն (օր․ 60 min)'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('ՉԵՂԱՐԿԵԼ', style: TextStyle(color: AdminTheme.textSecondary)),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  autoTranslateServices(dialogSetState);
+
+                  final hy = titleHyCtrl.text.trim();
+                  final en = titleEnCtrl.text.trim();
+                  final ru = titleRuCtrl.text.trim();
+                  final price = priceCtrl.text.trim();
+                  final duration = durationCtrl.text.trim();
+
+                  if (hy.isEmpty && en.isEmpty) return;
+
+                  onSave({
+                    'titleHy': hy.isNotEmpty ? hy : en,
+                    'titleEn': en.isNotEmpty ? en : hy,
+                    'titleRu': ru.isNotEmpty ? ru : hy,
+                    'price': price.isNotEmpty ? (price.startsWith('AMD') ? price : 'AMD $price') : 'AMD 5,000',
+                    'duration': duration.isNotEmpty ? duration : '60 min',
+                  });
+
+                  Navigator.pop(ctx);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.accentColor),
+                child: const Text('ՊԱՀՊԱՆԵԼ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+    void _showSpecialistServicesManagerDialog(dynamic sp) {
+    List<Map<String, dynamic>> services = [];
+    if (sp.servicesJson != null && sp.servicesJson.toString().trim().isNotEmpty && sp.servicesJson.toString() != '[]') {
+      try {
+        services = List<Map<String, dynamic>>.from(jsonDecode(sp.servicesJson.toString()));
+      } catch (_) {}
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              backgroundColor: AdminTheme.cardBg,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              child: Container(
+                width: 650,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF965EFF).withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.design_services_rounded, color: Color(0xFF965EFF), size: 24),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ծառայությունների Կառավարում (${sp.name})',
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Ավելացրեք, փոփոխեք կամ ջնջեք մասնագետի ծառայությունները',
+                                style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded, color: AdminTheme.textSecondary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(color: AdminTheme.borderColor),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'ԱՌԿԱ ԾԱՌԱՅՈՒԹՅՈՒՆՆԵՐ (${services.length})',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            _showAdminAddEditServiceModal(null, (newService) async {
+                              setDialogState(() {
+                                services.add(newService);
+                              });
+                              await _saveServicesToBackendApi(sp, services);
+                            });
+                          },
+                          icon: const Icon(Icons.add_rounded, color: Colors.white, size: 16),
+                          label: const Text('ԱՎԵԼԱՑՆԵԼ ԾԱՌԱՅՈՒԹՅՈՒՆ', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AdminTheme.accentColor,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 360),
+                      child: services.isEmpty
+                          ? const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(20.0),
+                                child: Text('Ծառայություններ ավելացված չեն', style: TextStyle(color: AdminTheme.textSecondary)),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: services.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final s = services[index];
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: AdminTheme.darkBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: AdminTheme.borderColor),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              s['titleHy'] ?? s['titleEn'] ?? 'Service',
+                                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              '${s['price']} • ${s['duration']}',
+                                              style: const TextStyle(fontSize: 12, color: AdminTheme.textSecondary),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.edit_outlined, color: AdminTheme.accentColor, size: 20),
+                                        onPressed: () {
+                                          _showAdminAddEditServiceModal(s, (updatedService) async {
+                                            setDialogState(() {
+                                              services[index] = updatedService;
+                                            });
+                                            await _saveServicesToBackendApi(sp, services);
+                                          });
+                                        },
+                                        tooltip: 'Փոփոխել',
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline_rounded, color: AdminTheme.errorColor, size: 20),
+                                        onPressed: () async {
+                                          setDialogState(() {
+                                            services.removeAt(index);
+                                          });
+                                          await _saveServicesToBackendApi(sp, services);
+                                        },
+                                        tooltip: 'Ջնջել',
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

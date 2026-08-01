@@ -249,13 +249,14 @@ class _OffersTabState extends State<OffersTab> {
                   const SizedBox(height: 8),
 
                   DropdownButtonFormField<String?>(
+                    isExpanded: true,
                     value: selectedSalonId,
                     decoration: const InputDecoration(labelText: 'Ընտրել Սրահ (ըստ ցանկության)', prefixIcon: Icon(Icons.storefront)),
                     items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —')),
+                      const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —', overflow: TextOverflow.ellipsis)),
                       ..._salons.map((s) => DropdownMenuItem<String?>(
                             value: s.id,
-                            child: Text(s.name),
+                            child: Text(s.name, overflow: TextOverflow.ellipsis),
                           )),
                     ],
                     onChanged: (val) {
@@ -269,13 +270,14 @@ class _OffersTabState extends State<OffersTab> {
                   const SizedBox(height: 10),
 
                   DropdownButtonFormField<String?>(
+                    isExpanded: true,
                     value: selectedSpecialistId,
                     decoration: const InputDecoration(labelText: 'Ընտրել Մասնագետ (ըստ ցանկության)', prefixIcon: Icon(Icons.badge)),
                     items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —')),
+                      const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —', overflow: TextOverflow.ellipsis)),
                       ..._specialists.map((sp) => DropdownMenuItem<String?>(
                             value: sp.id,
-                            child: Text(sp.name),
+                            child: Text(sp.name, overflow: TextOverflow.ellipsis),
                           )),
                     ],
                     onChanged: (val) {

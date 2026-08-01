@@ -18,6 +18,7 @@ class OfferModel {
   final String? specialistId;
   final String? specialistName;
   final String? imageUrl;
+  final String? validUntil;
   final bool isActive;
   final DateTime createdAt;
 
@@ -41,6 +42,7 @@ class OfferModel {
     this.specialistId,
     this.specialistName,
     this.imageUrl,
+    this.validUntil,
     this.isActive = true,
     required this.createdAt,
   });
@@ -68,6 +70,7 @@ class OfferModel {
       specialistId: getStr('specialistId', 'SpecialistId'),
       specialistName: getStr('specialistName', 'SpecialistName'),
       imageUrl: getStr('imageUrl', 'ImageUrl'),
+      validUntil: getStr('validUntil', 'ValidUntil'),
       isActive: json['isActive'] ?? json['IsActive'] ?? true,
       createdAt: DateTime.tryParse((json['createdAt'] ?? json['CreatedAt'] ?? '').toString()) ?? DateTime.now(),
     );

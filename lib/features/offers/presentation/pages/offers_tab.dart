@@ -35,7 +35,7 @@ class _OffersTabState extends State<OffersTab> {
     });
 
     try {
-      final resOffers = await widget.apiClient.dio.get('/offers');
+      final resOffers = await widget.apiClient.dio.get('/offers?activeOnly=false');
       if (resOffers.data is List) {
         _offers = (resOffers.data as List).map((e) => OfferModel.fromJson(e)).toList();
       }
@@ -126,6 +126,7 @@ class _OffersTabState extends State<OffersTab> {
     final subtitleEnController = TextEditingController(text: offer?.subtitleEn ?? '');
     final subtitleRuController = TextEditingController(text: offer?.subtitleRu ?? '');
 
+    final validUntilController = TextEditingController(text: offer?.validUntil ?? '');
     final discountPercentController = TextEditingController(text: offer?.discountPercent?.toString() ?? '20');
 
     String? selectedSalonId = offer?.salonId;
@@ -243,49 +244,69 @@ class _OffersTabState extends State<OffersTab> {
                       prefixIcon: Icon(Icons.percent),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: validUntilController,
+                    decoration: const InputDecoration(
+                      labelText: 'Վերջնաժամկետ (օր. 21/10 կամ 2026-10-21) (Ոչ պարտադիր)',
+                      hintText: '21/10',
+                      prefixIcon: Icon(Icons.event_outlined),
+                    ),
+                  ),
                   const SizedBox(height: 18),
 
                   const Text('4. Կապել Սրահի կամ Մասնագետի հետ', style: TextStyle(fontWeight: FontWeight.bold, color: AdminTheme.accentColor)),
                   const SizedBox(height: 8),
 
-                  DropdownButtonFormField<String?>(
-                    isExpanded: true,
-                    value: selectedSalonId,
-                    decoration: const InputDecoration(labelText: 'Ընտրել Սրահ (ըստ ցանկության)', prefixIcon: Icon(Icons.storefront)),
-                    items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —', overflow: TextOverflow.ellipsis)),
-                      ..._salons.map((s) => DropdownMenuItem<String?>(
-                            value: s.id,
-                            child: Text(s.name, overflow: TextOverflow.ellipsis),
-                          )),
-                    ],
-                    onChanged: (val) {
-                      setModalState(() {
-                        selectedSalonId = val;
-                        final found = _salons.firstWhere((element) => element.id == val, orElse: () => _salons.first);
-                        selectedSalonName = val != null ? found.name : null;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 10),
+                  Builder(
+                    builder: (context) {
+                      final effectiveSalonId = (selectedSalonId != null && _salons.any((s) => s.id == selectedSalonId)) ? selectedSalonId : null;
+                      final effectiveSpecialistId = (selectedSpecialistId != null && _specialists.any((sp) => sp.id == selectedSpecialistId)) ? selectedSpecialistId : null;
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DropdownButtonFormField<String?>(
+                            isExpanded: true,
+                            value: effectiveSalonId,
+                            decoration: const InputDecoration(labelText: 'Ընտրել Սրահ (ըստ ցանկության)', prefixIcon: Icon(Icons.storefront)),
+                            items: [
+                              const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —', overflow: TextOverflow.ellipsis)),
+                              ..._salons.map((s) => DropdownMenuItem<String?>(
+                                    value: s.id,
+                                    child: Text(s.name, overflow: TextOverflow.ellipsis),
+                                  )),
+                            ],
+                            onChanged: (val) {
+                              setModalState(() {
+                                selectedSalonId = val;
+                                final foundList = _salons.where((element) => element.id == val).toList();
+                                selectedSalonName = (val != null && foundList.isNotEmpty) ? foundList.first.name : null;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 10),
 
-                  DropdownButtonFormField<String?>(
-                    isExpanded: true,
-                    value: selectedSpecialistId,
-                    decoration: const InputDecoration(labelText: 'Ընտրել Մասնագետ (ըստ ցանկության)', prefixIcon: Icon(Icons.badge)),
-                    items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —', overflow: TextOverflow.ellipsis)),
-                      ..._specialists.map((sp) => DropdownMenuItem<String?>(
-                            value: sp.id,
-                            child: Text(sp.name, overflow: TextOverflow.ellipsis),
-                          )),
-                    ],
-                    onChanged: (val) {
-                      setModalState(() {
-                        selectedSpecialistId = val;
-                        final found = _specialists.firstWhere((element) => element.id == val, orElse: () => _specialists.first);
-                        selectedSpecialistName = val != null ? found.name : null;
-                      });
+                          DropdownButtonFormField<String?>(
+                            isExpanded: true,
+                            value: effectiveSpecialistId,
+                            decoration: const InputDecoration(labelText: 'Ընտրել Մասնագետ (ըստ ցանկության)', prefixIcon: Icon(Icons.badge)),
+                            items: [
+                              const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —', overflow: TextOverflow.ellipsis)),
+                              ..._specialists.map((sp) => DropdownMenuItem<String?>(
+                                    value: sp.id,
+                                    child: Text(sp.name, overflow: TextOverflow.ellipsis),
+                                  )),
+                            ],
+                            onChanged: (val) {
+                              setModalState(() {
+                                selectedSpecialistId = val;
+                                final foundList = _specialists.where((element) => element.id == val).toList();
+                                selectedSpecialistName = (val != null && foundList.isNotEmpty) ? foundList.first.name : null;
+                              });
+                            },
+                          ),
+                        ],
+                      );
                     },
                   ),
                 ],
@@ -354,6 +375,7 @@ class _OffersTabState extends State<OffersTab> {
                         'badgeTextEn': badgeTextEn,
                         'badgeTextRu': badgeTextRu,
                         'discountPercent': parsedPercent,
+                        'validUntil': validUntilController.text.trim().isNotEmpty ? validUntilController.text.trim() : null,
                         'salonId': selectedSalonId,
                         'salonName': selectedSalonName,
                         'specialistId': selectedSpecialistId,

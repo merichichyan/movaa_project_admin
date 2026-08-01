@@ -84,6 +84,26 @@ class _OffersTabState extends State<OffersTab> {
     }
   }
 
+  Future<void> _moveOffer(int currentIndex, int direction) async {
+    final targetIndex = currentIndex + direction;
+    if (targetIndex < 0 || targetIndex >= _offers.length) return;
+
+    final item = _offers.removeAt(currentIndex);
+    _offers.insert(targetIndex, item);
+    setState(() {});
+
+    try {
+      final ids = _offers.map((e) => e.id).toList();
+      await widget.apiClient.dio.post(
+        '/offers/reorder',
+        data: {'offerIds': ids},
+      );
+      _fetchOffersData();
+    } catch (e) {
+      debugPrint('Error reordering offers: $e');
+    }
+  }
+
   Future<void> _deleteOffer(OfferModel offer) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -127,6 +147,7 @@ class _OffersTabState extends State<OffersTab> {
     final subtitleRuController = TextEditingController(text: offer?.subtitleRu ?? '');
 
     final validUntilController = TextEditingController(text: offer?.validUntil ?? '');
+    final orderIndexController = TextEditingController(text: offer?.orderIndex.toString() ?? '0');
     final discountPercentController = TextEditingController(text: offer?.discountPercent?.toString() ?? '20');
 
     String? selectedSalonId = offer?.salonId;
@@ -376,6 +397,7 @@ class _OffersTabState extends State<OffersTab> {
                         'badgeTextRu': badgeTextRu,
                         'discountPercent': parsedPercent,
                         'validUntil': validUntilController.text.trim().isNotEmpty ? validUntilController.text.trim() : null,
+                        'orderIndex': int.tryParse(orderIndexController.text.trim()) ?? 0,
                         'salonId': selectedSalonId,
                         'salonName': selectedSalonName,
                         'specialistId': selectedSpecialistId,
@@ -557,6 +579,16 @@ class _OffersTabState extends State<OffersTab> {
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                                    tooltip: 'Բարձրացնել (Վերև)',
+                                    onPressed: i > 0 ? () => _moveOffer(i, -1) : null,
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                                    tooltip: 'Իջեցնել (Ներքև)',
+                                    onPressed: i < filtered.length - 1 ? () => _moveOffer(i, 1) : null,
+                                  ),
                                   Switch(
                                     value: offer.isActive,
                                     activeColor: AdminTheme.successColor,

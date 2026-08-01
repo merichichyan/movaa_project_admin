@@ -15,6 +15,7 @@ class SpecialistModel {
   final String? workingHours;
   final double commissionRate;
   final String servicesJson;
+  final String workplacesJson;
   final bool isBlocked;
   final String? createdAt;
   final String? updatedAt;
@@ -36,6 +37,7 @@ class SpecialistModel {
     this.workingHours,
     this.commissionRate = 0.0,
     this.servicesJson = '[]',
+    this.workplacesJson = '[]',
     required this.isBlocked,
     this.createdAt,
     this.updatedAt,
@@ -71,6 +73,7 @@ class SpecialistModel {
       workingHours: json['workingHours']?.toString(),
       commissionRate: (json['commissionRate'] as num?)?.toDouble() ?? 0.0,
       servicesJson: json['servicesJson']?.toString() ?? json['ServicesJson']?.toString() ?? '[]',
+      workplacesJson: json['workplacesJson']?.toString() ?? json['WorkplacesJson']?.toString() ?? '[]',
       isBlocked: json['isBlocked'] == true,
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),

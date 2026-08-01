@@ -132,8 +132,51 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     final workingHoursController = TextEditingController(text: specialist?.workingHours ?? '10:00 - 19:00 (Երկ-Ուրբ)');
     final commissionRateController = TextEditingController(text: specialist != null ? '${specialist.commissionRate}' : '50');
 
-    String? selectedSalonId = specialist?.salonId;
-    String? selectedSalonName = specialist?.salonName;
+    final existingName = specialist?.salonName ?? '';
+    final existingId = specialist?.salonId;
+
+    bool isFreelancerSelected = existingName.contains('Անկախ') || existingName.contains('Freelancer') || existingName.isEmpty || (existingId == null && specialist == null);
+
+    final Set<String> selectedSalonIds = {};
+    if (existingId != null && existingId.isNotEmpty) {
+      selectedSalonIds.add(existingId);
+    }
+    for (final s in _salons) {
+      if (existingName.toLowerCase().contains(s.name.toLowerCase())) {
+        selectedSalonIds.add(s.id);
+      }
+    }
+
+    final Map<String, TextEditingController> workplaceHoursControllers = {};
+    if (specialist != null && specialist.workplacesJson.isNotEmpty && specialist.workplacesJson != '[]') {
+      try {
+        final List parsed = jsonDecode(specialist.workplacesJson);
+        for (final item in parsed) {
+          final sId = item['salonId']?.toString();
+          final sName = item['salonName']?.toString() ?? '';
+          final wHours = item['workingHours']?.toString() ?? specialist.workingHours ?? '10:00 - 19:00 (Երկ-Ուրբ)';
+          if (sId == null || sName.contains('Անկախ')) {
+            isFreelancerSelected = true;
+            workplaceHoursControllers['freelancer'] = TextEditingController(text: wHours);
+          } else {
+            selectedSalonIds.add(sId);
+            workplaceHoursControllers[sId] = TextEditingController(text: wHours);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (isFreelancerSelected && !workplaceHoursControllers.containsKey('freelancer')) {
+      workplaceHoursControllers['freelancer'] = TextEditingController(text: specialist?.workingHours ?? '10:00 - 19:00 (Երկ-Ուրբ)');
+    }
+    for (final sId in selectedSalonIds) {
+      if (!workplaceHoursControllers.containsKey(sId)) {
+        workplaceHoursControllers[sId] = TextEditingController(text: specialist?.workingHours ?? '10:00 - 19:00 (Երկ-Ուրբ)');
+      }
+    }
+
+    String? selectedSalonId = existingId;
+    String? selectedSalonName = existingName.isNotEmpty ? existingName : 'Անկախ մասնագետ';
     String? avatarBase64OrUrl = specialist?.avatarUrl;
 
     String activeLang = 'hy';
@@ -457,20 +500,41 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     ),
                                     const SizedBox(height: 14),
                                     TextField(
-                                      controller: phoneController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Հեռախոսահամար *',
-                                        hintText: '+374 77 000000',
-                                        prefixIcon: Icon(Icons.phone_outlined),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    TextField(
                                       controller: emailController,
                                       decoration: const InputDecoration(
                                         labelText: 'Էլ․ փոստ (Email)',
                                         hintText: 'specialist@movaa.am',
                                         prefixIcon: Icon(Icons.email_outlined),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: phoneController,
+                                      keyboardType: TextInputType.phone,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Հեռախոսահամար *',
+                                        hintText: '+374 99 123456',
+                                        prefixIcon: Icon(Icons.phone_outlined),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: experienceYearsController,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Փորձառություն (տարիներ)',
+                                        hintText: '3',
+                                        prefixIcon: Icon(Icons.history_edu_outlined),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: commissionRateController,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Միջնորդավճար / Commission (%)',
+                                        hintText: '50',
+                                        prefixIcon: Icon(Icons.percent_outlined),
                                       ),
                                     ),
                                   ],
@@ -489,73 +553,194 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.accentColor, letterSpacing: 0.8),
                                     ),
                                     const SizedBox(height: 12),
-                                    // Salon Select Dropdown
-                                    DropdownButtonFormField<String>(
-                                      value: selectedSalonId,
-                                      dropdownColor: AdminTheme.cardBg,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Կցված Սրահը (Salon Assignment)',
-                                        prefixIcon: Icon(Icons.storefront_outlined),
-                                      ),
-                                      items: [
-                                        const DropdownMenuItem<String>(
-                                          value: null,
-                                          child: Text('Անկախ մասնագետ (Freelancer)'),
-                                        ),
-                                        ..._salons.map((s) => DropdownMenuItem<String>(
-                                              value: s.id,
-                                              child: Text(s.name),
-                                            )),
-                                      ],
-                                      onChanged: (val) {
-                                        setModalState(() {
-                                          selectedSalonId = val;
-                                          if (val != null) {
-                                            final found = _salons.firstWhere((element) => element.id == val);
-                                            selectedSalonName = found.name;
-                                          } else {
-                                            selectedSalonName = 'Անկախ մասնագետ';
+                                    Builder(
+                                      builder: (context) {
+                                        void updateSelectedSalons() {
+                                          final names = <String>[];
+                                          if (isFreelancerSelected) {
+                                            names.add('Անկախ մասնագետ');
                                           }
-                                        });
+                                          for (final s in _salons) {
+                                            if (selectedSalonIds.contains(s.id)) {
+                                              names.add(s.name);
+                                            }
+                                          }
+                                          selectedSalonName = names.isNotEmpty ? names.join(', ') : 'Անկախ մասնագետ';
+                                          selectedSalonId = selectedSalonIds.isNotEmpty ? selectedSalonIds.first : null;
+                                        }
+
+                                        return PopupMenuButton<void>(
+                                          tooltip: 'Ընտրել սրահները',
+                                          offset: const Offset(0, 52),
+                                          color: AdminTheme.cardBg,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(16),
+                                            side: const BorderSide(color: AdminTheme.borderColor),
+                                          ),
+                                          itemBuilder: (menuCtx) {
+                                            return [
+                                              PopupMenuItem<void>(
+                                                enabled: false,
+                                                child: StatefulBuilder(
+                                                  builder: (ctx, setMenuState) {
+                                                    return InkWell(
+                                                      onTap: () {
+                                                        setModalState(() {
+                                                          isFreelancerSelected = !isFreelancerSelected;
+                                                          updateSelectedSalons();
+                                                        });
+                                                        setMenuState(() {});
+                                                      },
+                                                      child: Padding(
+                                                        padding: const EdgeInsets.symmetric(vertical: 4),
+                                                        child: Row(
+                                                          children: [
+                                                            Checkbox(
+                                                              value: isFreelancerSelected,
+                                                              activeColor: AdminTheme.accentColor,
+                                                              onChanged: (val) {
+                                                                setModalState(() {
+                                                                  isFreelancerSelected = val ?? false;
+                                                                  updateSelectedSalons();
+                                                                });
+                                                                setMenuState(() {});
+                                                              },
+                                                            ),
+                                                            const Icon(Icons.person_outline_rounded, size: 18, color: AdminTheme.accentColor),
+                                                            const SizedBox(width: 8),
+                                                            const Expanded(
+                                                              child: Text(
+                                                                'Անկախ մասնագետ (Freelancer)',
+                                                                style: TextStyle(color: AdminTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+                                              ),
+                                              const PopupMenuDivider(),
+                                              ..._salons.map((s) {
+                                                return PopupMenuItem<void>(
+                                                  enabled: false,
+                                                  child: StatefulBuilder(
+                                                    builder: (ctx, setMenuState) {
+                                                      final isSelected = selectedSalonIds.contains(s.id);
+                                                      return InkWell(
+                                                        onTap: () {
+                                                          setModalState(() {
+                                                            if (isSelected) {
+                                                              selectedSalonIds.remove(s.id);
+                                                            } else {
+                                                              selectedSalonIds.add(s.id);
+                                                            }
+                                                            updateSelectedSalons();
+                                                          });
+                                                          setMenuState(() {});
+                                                        },
+                                                        child: Padding(
+                                                          padding: const EdgeInsets.symmetric(vertical: 4),
+                                                          child: Row(
+                                                            children: [
+                                                              Checkbox(
+                                                                value: isSelected,
+                                                                activeColor: AdminTheme.accentColor,
+                                                                onChanged: (val) {
+                                                                  setModalState(() {
+                                                                    if (val == true) {
+                                                                      selectedSalonIds.add(s.id);
+                                                                    } else {
+                                                                      selectedSalonIds.remove(s.id);
+                                                                    }
+                                                                    updateSelectedSalons();
+                                                                  });
+                                                                  setMenuState(() {});
+                                                                },
+                                                              ),
+                                                              const Icon(Icons.storefront_rounded, size: 18, color: AdminTheme.accentColor),
+                                                              const SizedBox(width: 8),
+                                                              Expanded(
+                                                                child: Text(
+                                                                  s.name,
+                                                                  style: const TextStyle(color: AdminTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      );
+                                                    },
+                                                  ),
+                                                );
+                                              }),
+                                            ];
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                            decoration: BoxDecoration(
+                                              color: AdminTheme.darkBg,
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(color: AdminTheme.borderColor),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                const Icon(Icons.store_rounded, color: AdminTheme.accentColor, size: 20),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: Text(
+                                                    selectedSalonName ?? 'Ընտրել Սրահը',
+                                                    style: const TextStyle(color: AdminTheme.textPrimary, fontSize: 13),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                const Icon(Icons.arrow_drop_down, color: AdminTheme.textSecondary),
+                                              ],
+                                            ),
+                                          ),
+                                        );
                                       },
                                     ),
                                     const SizedBox(height: 14),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: TextField(
-                                            controller: experienceYearsController,
-                                            keyboardType: TextInputType.number,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Փորձ (Տարի)',
-                                              hintText: '3',
-                                              prefixIcon: Icon(Icons.timeline_rounded),
-                                            ),
-                                          ),
+                                    if (isFreelancerSelected) ...[
+                                      TextField(
+                                        controller: workplaceHoursControllers.putIfAbsent(
+                                          'freelancer',
+                                          () => TextEditingController(text: workingHoursController.text.isNotEmpty ? workingHoursController.text : '10:00 - 22:00 (Երկ-Ուրբ)'),
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: TextField(
-                                            controller: commissionRateController,
-                                            keyboardType: TextInputType.number,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Տոկոս % (Commission)',
-                                              hintText: '50',
-                                              prefixIcon: Icon(Icons.percent_rounded),
-                                            ),
-                                          ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Ժամեր՝ Անկախ մասնագետ (Freelancer)',
+                                          hintText: 'օրինակ՝ 09:00 - 12:00',
+                                          prefixIcon: Icon(Icons.person_outline_rounded),
                                         ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 14),
-                                    TextField(
-                                      controller: workingHoursController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Աշխատանքային ժամեր',
-                                        hintText: '10:00 - 19:00 (Երկ-Ուրբ)',
-                                        prefixIcon: Icon(Icons.access_time_rounded),
                                       ),
-                                    ),
+                                      const SizedBox(height: 10),
+                                    ],
+                                    for (final sId in selectedSalonIds) ...[
+                                      Builder(builder: (ctx) {
+                                        final s = _salons.firstWhere(
+                                          (salon) => salon.id == sId,
+                                          orElse: () => SalonModel(id: sId, name: 'Սրահ', address: '', phone: '', rating: 0, reviewCount: 0, isBlocked: false),
+                                        );
+                                        final ctrl = workplaceHoursControllers.putIfAbsent(
+                                          sId,
+                                          () => TextEditingController(text: workingHoursController.text.isNotEmpty ? workingHoursController.text : '10:00 - 22:00 (Երկ-Ուրբ)'),
+                                        );
+                                        return Padding(
+                                          padding: const EdgeInsets.only(bottom: 10.0),
+                                          child: TextField(
+                                            controller: ctrl,
+                                            decoration: InputDecoration(
+                                              labelText: 'Ժամեր՝ ${s.name}',
+                                              hintText: 'օրինակ՝ 13:00 - 15:00',
+                                              prefixIcon: const Icon(Icons.storefront_rounded),
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
                                     const SizedBox(height: 14),
 
                                     // Base64 Avatar File Upload Button
@@ -763,6 +948,35 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                       isSubmitting = true;
                                     });
 
+                                    final List<Map<String, dynamic>> workplacesList = [];
+                                    if (isFreelancerSelected) {
+                                      final h = workplaceHoursControllers['freelancer']?.text.trim() ?? workingHoursController.text.trim();
+                                      workplacesList.add({
+                                        'salonId': null,
+                                        'salonName': 'Անկախ մասնագետ',
+                                        'workingHours': h.isNotEmpty ? h : '10:00 - 19:00 (Երկ-Ուրբ)',
+                                      });
+                                    }
+                                    for (final sId in selectedSalonIds) {
+                                      final salon = _salons.firstWhere((s) => s.id == sId, orElse: () => SalonModel(
+                                        id: sId,
+                                        name: 'Սրահ',
+                                        address: '',
+                                        phone: '',
+                                        rating: 0.0,
+                                        reviewCount: 0,
+                                        isBlocked: false,
+                                      ));
+                                      final h = workplaceHoursControllers[sId]?.text.trim() ?? workingHoursController.text.trim();
+                                      workplacesList.add({
+                                        'salonId': sId,
+                                        'salonName': salon.name,
+                                        'workingHours': h.isNotEmpty ? h : '10:00 - 19:00 (Երկ-Ուրբ)',
+                                      });
+                                    }
+                                    final workplacesJsonStr = jsonEncode(workplacesList);
+                                    final combinedWorkingHours = workplacesList.map((w) => '${w['salonName']}: ${w['workingHours']}').join(' | ');
+
                                     final data = {
                                       'name': primaryName,
                                       'nameHy': nameHyController.text.trim().isNotEmpty ? nameHyController.text.trim() : primaryName,
@@ -777,13 +991,14 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                       'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
                                       'salonId': selectedSalonId,
                                       'salonName': selectedSalonName,
+                                      'workplacesJson': workplacesJsonStr,
                                       'avatarUrl': avatarBase64OrUrl != null && avatarBase64OrUrl!.trim().isNotEmpty ? avatarBase64OrUrl : null,
                                       'bio': bioHyController.text.trim().isNotEmpty ? bioHyController.text.trim() : (bioEnController.text.trim().isNotEmpty ? bioEnController.text.trim() : bioRuController.text.trim()),
                                       'bioHy': bioHyController.text.trim().isNotEmpty ? bioHyController.text.trim() : null,
                                       'bioEn': bioEnController.text.trim().isNotEmpty ? bioEnController.text.trim() : null,
                                       'bioRu': bioRuController.text.trim().isNotEmpty ? bioRuController.text.trim() : null,
                                       'experienceYears': int.tryParse(experienceYearsController.text.trim()) ?? 0,
-                                      'workingHours': workingHoursController.text.trim().isNotEmpty ? workingHoursController.text.trim() : null,
+                                      'workingHours': combinedWorkingHours.isNotEmpty ? combinedWorkingHours : (workingHoursController.text.trim().isNotEmpty ? workingHoursController.text.trim() : null),
                                       'commissionRate': double.tryParse(commissionRateController.text.trim()) ?? 0.0,
                                     };
 
@@ -1240,6 +1455,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         'workingHours': sp.workingHours,
         'commissionRate': sp.commissionRate,
         'servicesJson': jsonEncode(servicesList),
+        'workplacesJson': sp.workplacesJson,
       };
 
       await widget.apiClient.dio.put('/specialists/${sp.id}', data: payload);

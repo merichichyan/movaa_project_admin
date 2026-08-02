@@ -17,6 +17,7 @@ class SpecialistModel {
   final String servicesJson;
   final String workplacesJson;
   final bool isBlocked;
+  final bool isActivated;
   final String? createdAt;
   final String? updatedAt;
 
@@ -39,6 +40,7 @@ class SpecialistModel {
     this.servicesJson = '[]',
     this.workplacesJson = '[]',
     required this.isBlocked,
+    this.isActivated = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -75,6 +77,7 @@ class SpecialistModel {
       servicesJson: json['servicesJson']?.toString() ?? json['ServicesJson']?.toString() ?? '[]',
       workplacesJson: json['workplacesJson']?.toString() ?? json['WorkplacesJson']?.toString() ?? '[]',
       isBlocked: json['isBlocked'] == true,
+      isActivated: json['isActivated'] == true,
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),
     );

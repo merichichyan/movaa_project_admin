@@ -1104,7 +1104,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
               _detailRow('Տոկոսադրույք', '${specialist.commissionRate}%'),
               _detailRow('Նկարագրություն / Bio', specialist.bio ?? '—'),
               _detailRow('Վարկանիշ', '${specialist.rating} (${specialist.reviewCount} կարծիք)'),
-              _detailRow('Կարգավիճակ', specialist.isBlocked ? 'Արգելափակված (Թաքցված)' : 'Ակտիվ (Երևում է)'),
+              _detailRow('Կարգավիճակ', specialist.isBlocked ? 'Արգելափակված (Թաքցված)' : specialist.isActivated ? 'Ակտիվ (Երևում է)' : 'Սպասում (Չակտիվացված)'),
               _detailRow('Ստեղծման ամսաթիվ', specialist.createdAt ?? '—'),
             ],
           ),
@@ -1347,13 +1347,19 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     decoration: BoxDecoration(
                                       color: sp.isBlocked
                                           ? AdminTheme.errorColor.withValues(alpha: 0.2)
-                                          : AdminTheme.successColor.withValues(alpha: 0.2),
+                                          : sp.isActivated
+                                              ? AdminTheme.successColor.withValues(alpha: 0.2)
+                                              : AdminTheme.warningColor.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Text(
-                                      sp.isBlocked ? 'Արգելափակված' : 'Ակտիվ',
+                                      sp.isBlocked ? 'Արգելափակված' : sp.isActivated ? 'Ակտիվ' : 'Սպասում',
                                       style: TextStyle(
-                                        color: sp.isBlocked ? AdminTheme.errorColor : AdminTheme.successColor,
+                                        color: sp.isBlocked
+                                            ? AdminTheme.errorColor
+                                            : sp.isActivated
+                                                ? AdminTheme.successColor
+                                                : AdminTheme.warningColor,
                                         fontWeight: FontWeight.bold,
                                         fontSize: 12,
                                       ),

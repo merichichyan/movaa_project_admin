@@ -260,7 +260,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                 border: Border.all(color: AdminTheme.borderColor, width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.5),
+                    color: Colors.black.withValues(alpha: 0.5),
                     blurRadius: 40,
                     offset: const Offset(0, 16),
                   ),
@@ -275,8 +275,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          AdminTheme.accentGradientStart.withOpacity(0.15),
-                          AdminTheme.accentGradientEnd.withOpacity(0.05),
+                          AdminTheme.accentGradientStart.withValues(alpha: 0.15),
+                          AdminTheme.accentGradientEnd.withValues(alpha: 0.05),
                         ],
                       ),
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -802,7 +802,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                               decoration: BoxDecoration(
                                 color: AdminTheme.darkBg,
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: AdminTheme.accentColor.withOpacity(0.5)),
+                                border: Border.all(color: AdminTheme.accentColor.withValues(alpha: 0.5)),
                               ),
                               child: Row(
                                 children: [
@@ -912,7 +912,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: [
                               BoxShadow(
-                                color: AdminTheme.accentColor.withOpacity(0.4),
+                                color: AdminTheme.accentColor.withValues(alpha: 0.4),
                                 blurRadius: 12,
                                 offset: const Offset(0, 4),
                               ),
@@ -1077,7 +1077,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         title: Row(
           children: [
             CircleAvatar(
-              backgroundColor: AdminTheme.accentColor.withOpacity(0.2),
+              backgroundColor: AdminTheme.accentColor.withValues(alpha: 0.2),
               backgroundImage: specialist.avatarUrl != null && specialist.avatarUrl!.isNotEmpty ? NetworkImage(specialist.avatarUrl!) : null,
               child: specialist.avatarUrl == null || specialist.avatarUrl!.isEmpty
                   ? Text(specialist.name.isNotEmpty ? specialist.name[0].toUpperCase() : 'S', style: const TextStyle(color: AdminTheme.accentColor, fontWeight: FontWeight.bold))
@@ -1288,8 +1288,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                             return ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: sp.isBlocked
-                                    ? AdminTheme.errorColor.withOpacity(0.2)
-                                    : AdminTheme.accentColor.withOpacity(0.2),
+                                    ? AdminTheme.errorColor.withValues(alpha: 0.2)
+                                    : AdminTheme.accentColor.withValues(alpha: 0.2),
                                 backgroundImage: sp.avatarUrl != null && sp.avatarUrl!.isNotEmpty ? NetworkImage(sp.avatarUrl!) : null,
                                 child: sp.avatarUrl == null || sp.avatarUrl!.isEmpty
                                     ? Text(
@@ -1312,7 +1312,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: AdminTheme.accentColor.withOpacity(0.15),
+                                        color: AdminTheme.accentColor.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
@@ -1346,8 +1346,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
                                       color: sp.isBlocked
-                                          ? AdminTheme.errorColor.withOpacity(0.2)
-                                          : AdminTheme.successColor.withOpacity(0.2),
+                                          ? AdminTheme.errorColor.withValues(alpha: 0.2)
+                                          : AdminTheme.successColor.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Text(
@@ -1651,7 +1651,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF965EFF).withOpacity(0.15),
+                            color: const Color(0xFF965EFF).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(Icons.design_services_rounded, color: Color(0xFF965EFF), size: 24),

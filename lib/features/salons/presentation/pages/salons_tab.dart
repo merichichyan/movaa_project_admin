@@ -209,7 +209,7 @@ class _SalonsTabState extends State<SalonsTab> {
                 border: Border.all(color: AdminTheme.borderColor, width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.5),
+                    color: Colors.black.withValues(alpha: 0.5),
                     blurRadius: 40,
                     offset: const Offset(0, 16),
                   ),
@@ -224,8 +224,8 @@ class _SalonsTabState extends State<SalonsTab> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          AdminTheme.accentGradientStart.withOpacity(0.15),
-                          AdminTheme.accentGradientEnd.withOpacity(0.05),
+                          AdminTheme.accentGradientStart.withValues(alpha: 0.15),
+                          AdminTheme.accentGradientEnd.withValues(alpha: 0.05),
                         ],
                       ),
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -614,7 +614,7 @@ class _SalonsTabState extends State<SalonsTab> {
                               decoration: BoxDecoration(
                                 color: AdminTheme.darkBg,
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: AdminTheme.accentColor.withOpacity(0.5)),
+                                border: Border.all(color: AdminTheme.accentColor.withValues(alpha: 0.5)),
                               ),
                               child: Row(
                                 children: [
@@ -724,7 +724,7 @@ class _SalonsTabState extends State<SalonsTab> {
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: [
                               BoxShadow(
-                                color: AdminTheme.accentColor.withOpacity(0.4),
+                                color: AdminTheme.accentColor.withValues(alpha: 0.4),
                                 blurRadius: 12,
                                 offset: const Offset(0, 4),
                               ),
@@ -1071,8 +1071,8 @@ class _SalonsTabState extends State<SalonsTab> {
                             return ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: salon.isBlocked
-                                    ? AdminTheme.errorColor.withOpacity(0.2)
-                                    : AdminTheme.accentColor.withOpacity(0.2),
+                                    ? AdminTheme.errorColor.withValues(alpha: 0.2)
+                                    : AdminTheme.accentColor.withValues(alpha: 0.2),
                                 child: Icon(
                                   salon.isBlocked ? Icons.store_outlined : Icons.storefront,
                                   color: salon.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor,
@@ -1109,8 +1109,8 @@ class _SalonsTabState extends State<SalonsTab> {
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
                                       color: salon.isBlocked
-                                          ? AdminTheme.errorColor.withOpacity(0.2)
-                                          : AdminTheme.successColor.withOpacity(0.2),
+                                          ? AdminTheme.errorColor.withValues(alpha: 0.2)
+                                          : AdminTheme.successColor.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Text(

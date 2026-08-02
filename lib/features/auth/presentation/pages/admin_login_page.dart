@@ -85,12 +85,12 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
               constraints: const BoxConstraints(maxWidth: 420),
               padding: const EdgeInsets.all(32),
               decoration: BoxDecoration(
-                color: AdminTheme.cardBg.withOpacity(0.9),
+                color: AdminTheme.cardBg.withValues(alpha: 0.9),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AdminTheme.borderColor),
+                border: Border.all(color: AdminTheme.borderColor, width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.4),
+                    color: Colors.black.withValues(alpha: 0.4),
                     blurRadius: 30,
                     offset: const Offset(0, 10),
                   ),
@@ -111,7 +111,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: AdminTheme.accentColor.withOpacity(0.4),
+                            color: AdminTheme.accentColor.withValues(alpha: 0.4),
                             blurRadius: 20,
                             offset: const Offset(0, 6),
                           ),
@@ -147,9 +147,9 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         decoration: BoxDecoration(
-                          color: AdminTheme.errorColor.withOpacity(0.15),
+                          color: AdminTheme.errorColor.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AdminTheme.errorColor.withOpacity(0.4)),
+                          border: Border.all(color: AdminTheme.errorColor.withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           children: [

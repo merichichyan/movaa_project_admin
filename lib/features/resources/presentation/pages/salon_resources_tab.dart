@@ -141,7 +141,7 @@ class _SalonResourcesTabState extends State<SalonResourcesTab> {
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
-                      value: modalSalonId,
+                      initialValue: modalSalonId,
                       dropdownColor: AdminTheme.cardBg,
                       decoration: const InputDecoration(prefixIcon: Icon(Icons.store_rounded)),
                       items: _salons.map((s) => DropdownMenuItem(
@@ -190,7 +190,7 @@ class _SalonResourcesTabState extends State<SalonResourcesTab> {
                         const Spacer(),
                         Switch(
                           value: isActive,
-                          activeColor: AdminTheme.accentColor,
+                          activeThumbColor: AdminTheme.accentColor,
                           onChanged: (val) => setModalState(() => isActive = val),
                         ),
                       ],
@@ -304,7 +304,7 @@ class _SalonResourcesTabState extends State<SalonResourcesTab> {
                 width: 260,
                 child: DropdownButtonFormField<String?>(
                   isExpanded: true,
-                  value: _selectedSalonId,
+                  initialValue: _selectedSalonId,
                   dropdownColor: AdminTheme.cardBg,
                   decoration: const InputDecoration(
                     labelText: 'Ֆիլտրել ըստ սրահի',
@@ -384,7 +384,7 @@ class _SalonResourcesTabState extends State<SalonResourcesTab> {
                                   width: 48,
                                   height: 48,
                                   decoration: BoxDecoration(
-                                    color: AdminTheme.accentColor.withOpacity(0.15),
+                                    color: AdminTheme.accentColor.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: const Icon(Icons.chair_rounded, color: AdminTheme.accentColor, size: 24),
@@ -405,7 +405,7 @@ class _SalonResourcesTabState extends State<SalonResourcesTab> {
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                             decoration: BoxDecoration(
-                                              color: isActive ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2),
+                                              color: isActive ? Colors.green.withValues(alpha: 0.2) : Colors.red.withValues(alpha: 0.2),
                                               borderRadius: BorderRadius.circular(8),
                                             ),
                                             child: Text(
@@ -426,7 +426,7 @@ class _SalonResourcesTabState extends State<SalonResourcesTab> {
                                       ),
                                       if (desc.isNotEmpty) ...[
                                         const SizedBox(height: 4),
-                                        Text(desc, style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary.withOpacity(0.8))),
+                                        Text(desc, style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary.withValues(alpha: 0.8))),
                                       ],
                                     ],
                                   ),
@@ -434,7 +434,7 @@ class _SalonResourcesTabState extends State<SalonResourcesTab> {
 
                                 Switch(
                                   value: isActive,
-                                  activeColor: AdminTheme.accentColor,
+                                  activeThumbColor: AdminTheme.accentColor,
                                   onChanged: (val) => _toggleResourceStatus(id, isActive),
                                 ),
                                 const SizedBox(width: 8),

@@ -24,7 +24,6 @@ class AdminTheme {
         secondary: accentGradientEnd,
         surface: cardBg,
         error: errorColor,
-        onBackground: textPrimary,
         onSurface: textPrimary,
       ),
       textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme).apply(

@@ -106,7 +106,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AdminTheme.accentColor.withOpacity(0.15),
+                  color: AdminTheme.accentColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.category_rounded, color: AdminTheme.accentColor, size: 24),
@@ -204,7 +204,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
                           const Text('Ակտիվ է', style: TextStyle(color: AdminTheme.textPrimary, fontWeight: FontWeight.bold)),
                           Switch(
                             value: isActive,
-                            activeColor: AdminTheme.accentColor,
+                            activeThumbColor: AdminTheme.accentColor,
                             onChanged: (val) => setModalState(() => isActive = val),
                           ),
                         ],
@@ -359,7 +359,7 @@ class _CategoriesTabState extends State<CategoriesTab> {
                               leading: Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: AdminTheme.accentColor.withOpacity(0.15),
+                                  color: AdminTheme.accentColor.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: const Icon(Icons.category_rounded, color: AdminTheme.accentColor, size: 22),

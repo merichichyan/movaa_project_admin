@@ -150,7 +150,7 @@ class _UsersTabState extends State<UsersTab> {
         title: Row(
           children: [
             CircleAvatar(
-              backgroundColor: AdminTheme.accentColor.withOpacity(0.2),
+              backgroundColor: AdminTheme.accentColor.withValues(alpha: 0.2),
               child: Text(user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : 'U'),
             ),
             const SizedBox(width: 12),
@@ -339,8 +339,8 @@ class _UsersTabState extends State<UsersTab> {
                             return ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: user.isBlocked
-                                    ? AdminTheme.errorColor.withOpacity(0.2)
-                                    : AdminTheme.accentColor.withOpacity(0.2),
+                                    ? AdminTheme.errorColor.withValues(alpha: 0.2)
+                                    : AdminTheme.accentColor.withValues(alpha: 0.2),
                                 child: Icon(
                                   user.isBlocked ? Icons.block_rounded : Icons.person,
                                   color: user.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor,
@@ -357,8 +357,8 @@ class _UsersTabState extends State<UsersTab> {
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: user.role == 'admin'
-                                          ? Colors.purple.withOpacity(0.2)
-                                          : Colors.blue.withOpacity(0.15),
+                                          ? Colors.purple.withValues(alpha: 0.2)
+                                          : Colors.blue.withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
@@ -384,8 +384,8 @@ class _UsersTabState extends State<UsersTab> {
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
                                       color: user.isBlocked
-                                          ? AdminTheme.errorColor.withOpacity(0.2)
-                                          : AdminTheme.successColor.withOpacity(0.2),
+                                          ? AdminTheme.errorColor.withValues(alpha: 0.2)
+                                          : AdminTheme.successColor.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Text(

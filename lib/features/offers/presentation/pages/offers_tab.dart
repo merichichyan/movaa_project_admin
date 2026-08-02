@@ -288,7 +288,7 @@ class _OffersTabState extends State<OffersTab> {
                         children: [
                           DropdownButtonFormField<String?>(
                             isExpanded: true,
-                            value: effectiveSalonId,
+                            initialValue: effectiveSalonId,
                             decoration: const InputDecoration(labelText: 'Ընտրել Սրահ (ըստ ցանկության)', prefixIcon: Icon(Icons.storefront)),
                             items: [
                               const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —', overflow: TextOverflow.ellipsis)),
@@ -309,7 +309,7 @@ class _OffersTabState extends State<OffersTab> {
 
                           DropdownButtonFormField<String?>(
                             isExpanded: true,
-                            value: effectiveSpecialistId,
+                            initialValue: effectiveSpecialistId,
                             decoration: const InputDecoration(labelText: 'Ընտրել Մասնագետ (ըստ ցանկության)', prefixIcon: Icon(Icons.badge)),
                             items: [
                               const DropdownMenuItem<String?>(value: null, child: Text('— Ոչ մեկը —', overflow: TextOverflow.ellipsis)),
@@ -523,7 +523,7 @@ class _OffersTabState extends State<OffersTab> {
                               leading: Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: AdminTheme.accentColor.withOpacity(0.12),
+                                  color: AdminTheme.accentColor.withValues(alpha: 0.12),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(Icons.local_offer_rounded, color: AdminTheme.accentColor, size: 24),
@@ -539,7 +539,7 @@ class _OffersTabState extends State<OffersTab> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: Colors.orange.withOpacity(0.15),
+                                        color: Colors.orange.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
@@ -562,14 +562,14 @@ class _OffersTabState extends State<OffersTab> {
                                         Chip(
                                           avatar: const Icon(Icons.storefront, size: 14),
                                           label: Text('Սրահ՝ ${offer.salonName}', style: const TextStyle(fontSize: 11)),
-                                          backgroundColor: Colors.purple.withOpacity(0.08),
+                                          backgroundColor: Colors.purple.withValues(alpha: 0.08),
                                         ),
                                       if (offer.specialistName != null) ...[
                                         const SizedBox(width: 8),
                                         Chip(
                                           avatar: const Icon(Icons.badge, size: 14),
                                           label: Text('Մասնագետ՝ ${offer.specialistName}', style: const TextStyle(fontSize: 11)),
-                                          backgroundColor: Colors.blue.withOpacity(0.08),
+                                          backgroundColor: Colors.blue.withValues(alpha: 0.08),
                                         ),
                                       ],
                                     ],
@@ -591,7 +591,7 @@ class _OffersTabState extends State<OffersTab> {
                                   ),
                                   Switch(
                                     value: offer.isActive,
-                                    activeColor: AdminTheme.successColor,
+                                    activeThumbColor: AdminTheme.successColor,
                                     onChanged: (_) => _toggleOfferActive(offer),
                                   ),
                                   IconButton(

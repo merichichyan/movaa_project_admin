@@ -48,7 +48,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AdminTheme.accentColor.withOpacity(0.2),
+                          color: AdminTheme.accentColor.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -99,7 +99,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   padding: const EdgeInsets.all(16),
                   margin: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AdminTheme.darkBg.withOpacity(0.5),
+                    color: AdminTheme.darkBg.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AdminTheme.borderColor),
                   ),
@@ -142,7 +142,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             style: TextStyle(color: AdminTheme.errorColor, fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: AdminTheme.errorColor.withOpacity(0.4)),
+                            side: BorderSide(color: AdminTheme.errorColor.withValues(alpha: 0.4)),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
@@ -189,9 +189,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: isSelected ? AdminTheme.accentColor.withOpacity(0.15) : Colors.transparent,
+              color: isSelected ? AdminTheme.accentColor.withValues(alpha: 0.15) : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
-              border: isSelected ? Border.all(color: AdminTheme.accentColor.withOpacity(0.4)) : null,
+              border: isSelected ? Border.all(color: AdminTheme.accentColor.withValues(alpha: 0.4)) : null,
             ),
             child: Row(
               children: [

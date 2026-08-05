@@ -154,6 +154,104 @@ class _UsersTabState extends State<UsersTab> {
     );
   }
 
+  void _showEditUserDialog(UserModel user) {
+    final nameController = TextEditingController(text: user.fullName);
+    final phoneController = TextEditingController(text: user.phone);
+    final emailController = TextEditingController(text: user.email);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AdminTheme.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AdminTheme.borderColor)),
+        title: Text('Խմբագրել օգտատիրոջը - ${user.fullName}', style: const TextStyle(color: AdminTheme.textPrimary, fontWeight: FontWeight.bold)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Անուն Ազգանուն',
+                  prefixIcon: Icon(Icons.person_outline),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Հեռախոսահամար *',
+                  prefixIcon: Icon(Icons.phone_outlined),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Էլ․ փոստ',
+                  prefixIcon: Icon(Icons.email_outlined),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Չեղարկել'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final newName = nameController.text.trim();
+              final newPhone = phoneController.text.trim();
+              final newEmail = emailController.text.trim();
+
+              if (newPhone.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Հեռախոսահամարը պարտադիր է:'), backgroundColor: AdminTheme.errorColor),
+                );
+                return;
+              }
+
+              Navigator.pop(ctx);
+              try {
+                await widget.apiClient.dio.put(
+                  '/users/${user.id}',
+                  data: {
+                    'fullName': newName,
+                    'phone': newPhone,
+                    'email': newEmail.isNotEmpty ? newEmail : null,
+                  },
+                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Օգտատիրոջ տվյալները հաջողությամբ թարմացվեցին'),
+                      backgroundColor: AdminTheme.successColor,
+                    ),
+                  );
+                  _fetchUsers();
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Տվյալների թարմացման սխալ․ ${ErrorFormatter.format(e)}'),
+                      backgroundColor: AdminTheme.errorColor,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Պահպանել'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showUserDetailsDialog(UserModel user) {
     showDialog(
       context: context,
@@ -414,6 +512,12 @@ class _UsersTabState extends State<UsersTab> {
                                     icon: const Icon(Icons.info_outline, color: AdminTheme.textSecondary),
                                     onPressed: () => _showUserDetailsDialog(user),
                                     tooltip: 'Տեսնել տվյալները',
+                                  ),
+                                  // Edit User Button (Phone, Email, FullName)
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_outlined, color: AdminTheme.accentColor),
+                                    onPressed: () => _showEditUserDialog(user),
+                                    tooltip: 'Խմբագրել տվյալները (Հեռախոս, Էլ. փոստ)',
                                   ),
                                   // Change Password Button
                                   IconButton(

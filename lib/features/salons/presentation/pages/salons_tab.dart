@@ -23,6 +23,15 @@ class _SalonsTabState extends State<SalonsTab> {
   String _searchQuery = '';
   String _statusFilter = 'All'; // All, Active, Blocked
 
+  String _fixImageUrl(String? url) {
+    if (url == null || url.trim().isEmpty) return '';
+    final trimmed = url.trim();
+    if (trimmed.startsWith('http://') && !trimmed.contains('localhost')) {
+      return trimmed.replaceFirst('http://', 'https://');
+    }
+    return trimmed;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -634,7 +643,7 @@ class _SalonsTabState extends State<SalonsTab> {
                                             ),
                                           )
                                         : Image.network(
-                                            logoBase64OrUrl!,
+                                            _fixImageUrl(logoBase64OrUrl!),
                                             width: 48,
                                             height: 48,
                                             fit: BoxFit.cover,

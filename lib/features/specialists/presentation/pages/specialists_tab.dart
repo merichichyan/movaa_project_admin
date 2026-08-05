@@ -27,6 +27,15 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   String _searchQuery = '';
   String _statusFilter = 'All'; // All, Active, Blocked
 
+  String _fixImageUrl(String? url) {
+    if (url == null || url.trim().isEmpty) return '';
+    final trimmed = url.trim();
+    if (trimmed.startsWith('http://') && !trimmed.contains('localhost')) {
+      return trimmed.replaceFirst('http://', 'https://');
+    }
+    return trimmed;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -119,7 +128,9 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   }
 
   Future<void> _rejectPhoneRequest(dynamic req) async {
-    final noteController = TextEditingController();
+    final noteHyController = TextEditingController();
+    final noteEnController = TextEditingController();
+    final noteRuController = TextEditingController();
     final reqId = req['id'] ?? req['Id'];
     final specName = req['specialistName'] ?? req['SpecialistName'] ?? 'Մասնագետ';
 
@@ -129,77 +140,107 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         backgroundColor: AdminTheme.cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AdminTheme.borderColor)),
         title: Text('Մերժել հայտը - $specName', style: const TextStyle(color: AdminTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AdminTheme.warningColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AdminTheme.warningColor),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline, color: AdminTheme.warningColor, size: 20),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '⚠️ Անպայման կապվեք տվյալ մասնագետի հետ, բացատրեք, թե ինչու եք մերժել, որպեսզի մասնագետը նորից փորձի փոխել իր հեռախոսահամարը:',
-                      style: TextStyle(fontSize: 12, color: AdminTheme.textPrimary, fontWeight: FontWeight.w600),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AdminTheme.warningColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AdminTheme.warningColor),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.info_outline, color: AdminTheme.warningColor, size: 20),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '⚠️ Անպայման կապվեք տվյալ մասնագետի հետ, բացատրեք, թե ինչու եք մերժել:',
+                        style: TextStyle(fontSize: 12, color: AdminTheme.textPrimary, fontWeight: FontWeight.w600),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: noteController,
-              decoration: const InputDecoration(
-                labelText: 'Մերժման պատճառ (ըստ ցանկության)',
-                hintText: 'Մուտքագրեք պատճառը...',
+              const SizedBox(height: 16),
+              TextField(
+                controller: noteHyController,
+                decoration: const InputDecoration(
+                  labelText: 'Մերժման պատճառ (Հայերեն) *',
+                  hintText: 'Մուտքագրեք մերժման պատճառը հայերեն...',
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteEnController,
+                decoration: const InputDecoration(
+                  labelText: 'Մերժման պատճառ (Անգլերեն)',
+                  hintText: 'Rejection reason in English...',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteRuController,
+                decoration: const InputDecoration(
+                  labelText: 'Մերժման պատճառ (Ռուսերեն)',
+                  hintText: 'Причина отклонения на русском...',
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.errorColor),
+                onPressed: () async {
+                  final reasonHy = noteHyController.text.trim();
+                  final reasonEn = noteEnController.text.trim();
+                  final reasonRu = noteRuController.text.trim();
+                  if (reasonHy.isEmpty && reasonEn.isEmpty && reasonRu.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Մերժման պատճառը մուտքագրելը պարտադիր է առնվազն մեկ լեզվով:'),
+                        backgroundColor: AdminTheme.errorColor,
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.pop(ctx);
+                  try {
+                    await widget.apiClient.dio.post(
+                      '/specialist-phone-requests/$reqId/reject',
+                      data: {
+                        'noteHy': reasonHy,
+                        'noteEn': reasonEn,
+                        'noteRu': reasonRu,
+                        'note': reasonHy.isNotEmpty ? reasonHy : (reasonEn.isNotEmpty ? reasonEn : reasonRu),
+                      },
+                    );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Հայտը մերժվեց: Պատճառն ուղարկվեց մասնագետին:'),
+                          backgroundColor: AdminTheme.warningColor,
+                        ),
+                      );
+                      _fetchPhoneRequests();
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Մերժման սխալ․ ${ErrorFormatter.format(e)}'),
+                          backgroundColor: AdminTheme.errorColor,
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Մերժել Հայտը', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Չեղարկել', style: TextStyle(color: AdminTheme.textSecondary)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.errorColor),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                await widget.apiClient.dio.post(
-                  '/specialist-phone-requests/$reqId/reject',
-                  data: {'note': noteController.text.trim()},
-                );
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Հայտը մերժվեց: Խնդրում ենք կապվել մասնագետի հետ:'),
-                      backgroundColor: AdminTheme.warningColor,
-                    ),
-                  );
-                  _fetchPhoneRequests();
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Մերժման սխալ․ ${ErrorFormatter.format(e)}'),
-                      backgroundColor: AdminTheme.errorColor,
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text('Մերժել Հայտը', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
       ),
     );
   }
@@ -753,10 +794,73 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     TextField(
                                       controller: phoneController,
                                       keyboardType: TextInputType.phone,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Հեռախոսահամար *',
+                                      decoration: InputDecoration(
+                                        labelText: 'Հիմնական հեռախոսահամար *',
                                         hintText: '+374 99 123456',
-                                        prefixIcon: Icon(Icons.phone_outlined),
+                                        prefixIcon: const Icon(Icons.phone_outlined),
+                                        suffixIcon: IconButton(
+                                          icon: const Icon(Icons.add_circle_outline_rounded, color: AdminTheme.accentColor),
+                                          tooltip: 'Ավելացնել լրացուցիչ համար',
+                                          onPressed: () {
+                                            setModalState(() {
+                                              additionalPhoneControllers.add(TextEditingController());
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    for (int i = 0; i < additionalPhoneControllers.length; i++) ...[
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: TextField(
+                                              controller: additionalPhoneControllers[i],
+                                              keyboardType: TextInputType.phone,
+                                              decoration: InputDecoration(
+                                                labelText: 'Լրացուցիչ համար ${i + 1}',
+                                                hintText: '+374 99 654321',
+                                                prefixIcon: const Icon(Icons.phone_paused_outlined),
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(Icons.delete_outline, color: AdminTheme.errorColor),
+                                            tooltip: 'Ջնջել համարը',
+                                            onPressed: () {
+                                              setModalState(() {
+                                                additionalPhoneControllers.removeAt(i);
+                                              });
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                    ],
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: OutlinedButton.icon(
+                                        onPressed: () {
+                                          setModalState(() {
+                                            additionalPhoneControllers.add(TextEditingController());
+                                          });
+                                        },
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: AdminTheme.accentColor,
+                                          side: const BorderSide(color: AdminTheme.accentColor),
+                                        ),
+                                        icon: const Icon(Icons.add_rounded, size: 18),
+                                        label: const Text('+ Ավելացնել լրացուցիչ համար'),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: emailController,
+                                      keyboardType: TextInputType.emailAddress,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Էլ․ փոստ (Email)',
+                                        hintText: 'example@gmail.com',
+                                        prefixIcon: Icon(Icons.email_outlined),
                                       ),
                                     ),
                                     const SizedBox(height: 14),
@@ -1064,7 +1168,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                             ),
                                           )
                                         : Image.network(
-                                            avatarBase64OrUrl!,
+                                            _fixImageUrl(avatarBase64OrUrl!),
                                             width: 48,
                                             height: 48,
                                             fit: BoxFit.cover,
@@ -1327,7 +1431,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
           children: [
             CircleAvatar(
               backgroundColor: AdminTheme.accentColor.withValues(alpha: 0.2),
-              backgroundImage: specialist.avatarUrl != null && specialist.avatarUrl!.isNotEmpty ? NetworkImage(specialist.avatarUrl!) : null,
+              backgroundImage: _fixImageUrl(specialist.avatarUrl).isNotEmpty ? NetworkImage(_fixImageUrl(specialist.avatarUrl)) : null,
               child: specialist.avatarUrl == null || specialist.avatarUrl!.isEmpty
                   ? Text(specialist.name.isNotEmpty ? specialist.name[0].toUpperCase() : 'S', style: const TextStyle(color: AdminTheme.accentColor, fontWeight: FontWeight.bold))
                   : null,
@@ -1345,7 +1449,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
               _detailRow('Անուն Ազգանուն', specialist.name),
               _detailRow('Պաշտոն / Job Title', specialist.jobTitle ?? '—'),
               _detailRow('Մասնագիտություն', specialist.category),
-              _detailRow('Հեռախոս', specialist.phone),
+              _detailRow('Հեռախոս', ([specialist.phone, ...specialist.additionalPhones]).where((p) => p.trim().isNotEmpty).join(', ')),
               _detailRow('Էլ․ փոստ', specialist.email ?? '—'),
               _detailRow('Կցված Սրահը', specialist.salonName ?? 'Անկախ մասնագետ'),
               _detailRow('Աշխատանքային փորձ', '${specialist.experienceYears} տարի'),
@@ -1408,10 +1512,12 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   }
 
   Widget _buildStatusFilterToggle() {
+    final pendingCount = _phoneRequests.where((r) => r['status'] == 'Pending' || r['Status'] == 'Pending').length;
     final options = [
       {'value': 'All', 'label': 'Բոլորը'},
       {'value': 'Active', 'label': 'Ակտիվ'},
       {'value': 'Blocked', 'label': 'Արգելափակված'},
+      {'value': 'Requests', 'label': '📱 Հեռախոսի հայտեր${pendingCount > 0 ? " ($pendingCount)" : ""}'},
     ];
 
     return Container(
@@ -1431,7 +1537,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
             borderRadius: BorderRadius.circular(8),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               decoration: BoxDecoration(
                 color: isSelected ? AdminTheme.accentColor : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
@@ -1453,58 +1559,67 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
 
   Widget _buildPhoneRequestsWidget() {
     final pendingRequests = _phoneRequests.where((r) => r['status'] == 'Pending' || r['Status'] == 'Pending').toList();
-    if (pendingRequests.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AdminTheme.warningColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminTheme.warningColor.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.phone_android_rounded, color: AdminTheme.warningColor, size: 22),
-              const SizedBox(width: 10),
-              const Text(
-                '📱 Հեռախոսահամարների փոփոխման հայտեր',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.phone_android_rounded, color: AdminTheme.warningColor, size: 24),
+            const SizedBox(width: 10),
+            const Text(
+              '📱 Հեռախոսահամարների փոփոխման հայտեր',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AdminTheme.warningColor,
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AdminTheme.warningColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${pendingRequests.length}',
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
+              child: Text(
+                '${pendingRequests.length}',
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
               ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, color: AdminTheme.textSecondary, size: 20),
-                onPressed: _fetchPhoneRequests,
-                tooltip: 'Թարմացնել հայտերը',
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
+            ),
+            const Spacer(),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: AdminTheme.accentColor, size: 22),
+              onPressed: _fetchPhoneRequests,
+              tooltip: 'Թարմացնել հայտերը',
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (pendingRequests.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(36),
+            decoration: BoxDecoration(
+              color: AdminTheme.cardBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AdminTheme.borderColor),
+            ),
+            child: const Column(
+              children: [
+                Icon(Icons.check_circle_outline_rounded, color: AdminTheme.successColor, size: 48),
+                SizedBox(height: 12),
+                Text('Այս պահին չկան սպասվող հայտեր', style: TextStyle(color: AdminTheme.textSecondary, fontSize: 15, fontWeight: FontWeight.w500)),
+              ],
+            ),
+          )
+        else
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: pendingRequests.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            separatorBuilder: (_, __) => const SizedBox(height: 14),
             itemBuilder: (context, index) {
               final req = pendingRequests[index];
               final specName = req['specialistName'] ?? req['SpecialistName'] ?? 'Մասնագետ';
-              final oldPhone = req['oldPrimaryPhone'] ?? req['OldPrimaryPhone'] ?? '';
-              final newPhone = req['newPrimaryPhone'] ?? req['NewPrimaryPhone'] ?? '';
+              final oldPhone = req['oldPrimaryPhone'] ?? req['OldPrimaryPhone'] ?? '—';
+              final newPhone = req['newPrimaryPhone'] ?? req['NewPrimaryPhone'] ?? '—';
               final oldAddJson = req['oldAdditionalPhonesJson'] ?? req['OldAdditionalPhonesJson'] ?? '[]';
               final newAddJson = req['newAdditionalPhonesJson'] ?? req['NewAdditionalPhonesJson'] ?? '[]';
 
@@ -1522,78 +1637,121 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
               final newAddList = parseAddPhones(newAddJson.toString());
 
               return Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AdminTheme.cardBg,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AdminTheme.borderColor),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            specName,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                    Row(
+                      children: [
+                        const Icon(Icons.person_outline, color: AdminTheme.accentColor, size: 20),
+                        const SizedBox(width: 8),
+                        Text(specName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary)),
+                        const Spacer(),
+                        ElevatedButton.icon(
+                          onPressed: () => _approvePhoneRequest(req),
+                          icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
+                          label: const Text('ՀԱՍՏԱՏԵԼ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AdminTheme.successColor,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              const Text('Ընթացիկ՝ ', style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary)),
-                              Text(
-                                '$oldPhone${oldAddList.isNotEmpty ? " (${oldAddList.join(', ')})" : ""}',
-                                style: const TextStyle(fontSize: 12, color: AdminTheme.errorColor, decoration: TextDecoration.lineThrough),
-                              ),
-                              const SizedBox(width: 8),
-                              const Icon(Icons.arrow_right_alt_rounded, color: AdminTheme.accentColor, size: 20),
-                              const SizedBox(width: 8),
-                              const Text('Նոր՝ ', style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary)),
-                              Text(
-                                '$newPhone${newAddList.isNotEmpty ? " (${newAddList.join(', ')})" : ""}',
-                                style: const TextStyle(fontSize: 13, color: AdminTheme.successColor, fontWeight: FontWeight.bold),
-                              ),
-                            ],
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => _rejectPhoneRequest(req),
+                          icon: const Icon(Icons.cancel_outlined, size: 16, color: AdminTheme.errorColor),
+                          label: const Text('ՄԵՐԺԵԼ', style: TextStyle(color: AdminTheme.errorColor, fontWeight: FontWeight.bold, fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: AdminTheme.errorColor),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      onPressed: () => _approvePhoneRequest(req),
-                      icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
-                      label: const Text('ՀԱՍՏԱՏԵԼ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AdminTheme.successColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => _rejectPhoneRequest(req),
-                      icon: const Icon(Icons.cancel_outlined, size: 16, color: AdminTheme.errorColor),
-                      label: const Text('ՄԵՐԺԵԼ', style: TextStyle(color: AdminTheme.errorColor, fontWeight: FontWeight.bold, fontSize: 12)),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AdminTheme.errorColor),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
+                    const SizedBox(height: 14),
+                    const Divider(color: AdminTheme.borderColor),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Left Box: Old Data (ՆԱԽԿԻՆ ՏՎՅԱԼՆԵՐ)
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AdminTheme.errorColor.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AdminTheme.errorColor.withValues(alpha: 0.3)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('🔴 ՆԱԽԿԻՆ ՏՎՅԱԼՆԵՐ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.errorColor, letterSpacing: 0.5)),
+                                const SizedBox(height: 8),
+                                Text('• Հիմնական՝ $oldPhone', style: const TextStyle(fontSize: 13, color: AdminTheme.textPrimary, decoration: TextDecoration.lineThrough)),
+                                const SizedBox(height: 4),
+                                Text(
+                                  oldAddList.isNotEmpty ? '• Լրացուցիչ՝ ${oldAddList.join(", ")}' : '• Լրացուցիչ՝ (չկա)',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AdminTheme.textSecondary,
+                                    decoration: oldAddList.isNotEmpty ? TextDecoration.lineThrough : TextDecoration.none,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                          child: Icon(Icons.arrow_forward_rounded, color: AdminTheme.accentColor, size: 24),
+                        ),
+                        // Right Box: New Data (ՆՈՐ ՏՎՅԱԼՆԵՐ)
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AdminTheme.successColor.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AdminTheme.successColor.withValues(alpha: 0.3)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('🟢 ՆՈՐ ՏՎՅԱԼՆԵՐ (ՊԱՀԱՆՋՎՈՂ)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AdminTheme.successColor, letterSpacing: 0.5)),
+                                const SizedBox(height: 8),
+                                Text('• Հիմնական՝ $newPhone', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary)),
+                                const SizedBox(height: 4),
+                                Text(
+                                  newAddList.isNotEmpty ? '• Լրացուցիչ՝ ${newAddList.join(", ")}' : '• Լրացուցիչ՝ (չկա)',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AdminTheme.successColor),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               );
             },
           ),
-        ],
-      ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredSpecialists;
+    final pendingRequests = _phoneRequests.where((r) => r['status'] == 'Pending' || r['Status'] == 'Pending').toList();
 
     return Padding(
       padding: const EdgeInsets.all(24.0),
@@ -1630,7 +1788,10 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
               const SizedBox(width: 12),
               IconButton(
                 icon: const Icon(Icons.refresh, color: AdminTheme.accentColor),
-                onPressed: _fetchSpecialists,
+                onPressed: () {
+                  _fetchSpecialists();
+                  _fetchPhoneRequests();
+                },
                 tooltip: 'Թարմացնել ցուցակը',
               ),
             ],
@@ -1640,41 +1801,74 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
           // Search & Filter
           Row(
             children: [
-              SizedBox(
-                width: 340,
-                child: TextField(
-                  onChanged: (val) => setState(() => _searchQuery = val),
-                  decoration: const InputDecoration(
-                    hintText: 'Որոնել ըստ անվան, մասնագիտության կամ սրահի...',
-                    prefixIcon: Icon(Icons.search, color: AdminTheme.textSecondary),
+              if (_statusFilter != 'Requests')
+                SizedBox(
+                  width: 340,
+                  child: TextField(
+                    onChanged: (val) => setState(() => _searchQuery = val),
+                    decoration: const InputDecoration(
+                      hintText: 'Որոնել ըստ անվան, մասնագիտության կամ սրահի...',
+                      prefixIcon: Icon(Icons.search, color: AdminTheme.textSecondary),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 16),
+              if (_statusFilter != 'Requests') const SizedBox(width: 16),
               _buildStatusFilterToggle(),
             ],
           ),
           const SizedBox(height: 20),
 
-          // Phone Change Requests Section
-          _buildPhoneRequestsWidget(),
+          // Compact Banner prompt when pending requests exist and user is in another tab
+          if (_statusFilter != 'Requests' && pendingRequests.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: AdminTheme.warningColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AdminTheme.warningColor),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.phone_android_rounded, color: AdminTheme.warningColor, size: 20),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Առկա է հեռախոսահամարների փոփոխման ${pendingRequests.length} սպասվող հայտ:',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                  ),
+                  const Spacer(),
+                  ElevatedButton.icon(
+                    onPressed: () => setState(() => _statusFilter = 'Requests'),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.white),
+                    label: const Text('ԴԻՏԵԼ ՀԱՅՏԵՐԸ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AdminTheme.warningColor,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
-          // Content List
+          // Content List / Tab View
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: AdminTheme.accentColor))
-                : filtered.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Մասնագետներ չեն գտնվել',
-                          style: TextStyle(color: AdminTheme.textSecondary, fontSize: 16),
-                        ),
-                      )
-                    : Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: ListView.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (ctx, i) => const Divider(height: 1, color: AdminTheme.borderColor),
+            child: _statusFilter == 'Requests'
+                ? SingleChildScrollView(child: _buildPhoneRequestsWidget())
+                : _isLoading
+                    ? const Center(child: CircularProgressIndicator(color: AdminTheme.accentColor))
+                    : filtered.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Մասնագետներ չեն գտնվել',
+                              style: TextStyle(color: AdminTheme.textSecondary, fontSize: 16),
+                            ),
+                          )
+                        : Card(
+                            clipBehavior: Clip.antiAlias,
+                            child: ListView.separated(
+                              itemCount: filtered.length,
+                              separatorBuilder: (ctx, i) => const Divider(height: 1, color: AdminTheme.borderColor),
                           itemBuilder: (ctx, i) {
                             final sp = filtered[i];
                             return ListTile(
@@ -1682,7 +1876,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                 backgroundColor: sp.isBlocked
                                     ? AdminTheme.errorColor.withValues(alpha: 0.2)
                                     : AdminTheme.accentColor.withValues(alpha: 0.2),
-                                backgroundImage: sp.avatarUrl != null && sp.avatarUrl!.isNotEmpty ? NetworkImage(sp.avatarUrl!) : null,
+                                backgroundImage: _fixImageUrl(sp.avatarUrl).isNotEmpty ? NetworkImage(_fixImageUrl(sp.avatarUrl)) : null,
                                 child: sp.avatarUrl == null || sp.avatarUrl!.isEmpty
                                     ? Text(
                                         sp.name.isNotEmpty ? sp.name[0].toUpperCase() : 'S',

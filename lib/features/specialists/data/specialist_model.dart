@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class SpecialistModel {
   final String id;
   final String name;
@@ -16,6 +18,7 @@ class SpecialistModel {
   final double commissionRate;
   final String servicesJson;
   final String workplacesJson;
+  final String additionalPhonesJson;
   final bool isBlocked;
   final bool isActivated;
   final String? createdAt;
@@ -27,6 +30,7 @@ class SpecialistModel {
     this.jobTitle,
     required this.category,
     required this.phone,
+    this.additionalPhonesJson = '[]',
     this.email,
     this.salonId,
     this.salonName,
@@ -57,6 +61,26 @@ class SpecialistModel {
   String get bioEn => '';
   String get bioRu => '';
 
+  List<String> get additionalPhones {
+    try {
+      if (additionalPhonesJson.isEmpty || additionalPhonesJson == '[]') return [];
+      final List parsed = jsonDecode(additionalPhonesJson);
+      return parsed.map((e) => e.toString()).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  List<String> get allPhones {
+    final list = <String>[if (phone.isNotEmpty) phone];
+    for (final p in additionalPhones) {
+      if (p.isNotEmpty && !list.contains(p)) {
+        list.add(p);
+      }
+    }
+    return list;
+  }
+
   factory SpecialistModel.fromJson(Map<String, dynamic> json) {
     return SpecialistModel(
       id: json['id']?.toString() ?? '',
@@ -64,6 +88,7 @@ class SpecialistModel {
       jobTitle: json['jobTitle']?.toString(),
       category: json['category']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
+      additionalPhonesJson: json['additionalPhonesJson']?.toString() ?? json['AdditionalPhonesJson']?.toString() ?? '[]',
       email: json['email']?.toString(),
       salonId: json['salonId']?.toString(),
       salonName: json['salonName']?.toString(),

@@ -22,6 +22,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   List<SpecialistModel> _specialists = [];
   List<SalonModel> _salons = [];
   List<dynamic> _dbCategories = [];
+  List<dynamic> _phoneRequests = [];
   bool _isLoading = true;
   String _searchQuery = '';
   String _statusFilter = 'All'; // All, Active, Blocked
@@ -32,6 +33,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     _fetchSpecialists();
     _fetchSalons();
     _fetchDbCategories();
+    _fetchPhoneRequests();
   }
 
   Future<void> _fetchDbCategories() async {
@@ -75,6 +77,131 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         _salons = list;
       });
     } catch (_) {}
+  }
+
+  Future<void> _fetchPhoneRequests() async {
+    try {
+      final response = await widget.apiClient.dio.get('/specialist-phone-requests');
+      if (mounted && response.data is List) {
+        setState(() {
+          _phoneRequests = response.data as List;
+        });
+      }
+    } catch (_) {
+
+    }
+  }
+
+  Future<void> _approvePhoneRequest(dynamic req) async {
+    final reqId = req['id'] ?? req['Id'];
+    try {
+      await widget.apiClient.dio.post('/specialist-phone-requests/$reqId/approve');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Հայտը հաջողությամբ հաստատվեց: Հեռախոսահամարները թարմացվեցին:'),
+            backgroundColor: AdminTheme.successColor,
+          ),
+        );
+        _fetchPhoneRequests();
+        _fetchSpecialists();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Հաստատման սխալ․ ${ErrorFormatter.format(e)}'),
+            backgroundColor: AdminTheme.errorColor,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _rejectPhoneRequest(dynamic req) async {
+    final noteController = TextEditingController();
+    final reqId = req['id'] ?? req['Id'];
+    final specName = req['specialistName'] ?? req['SpecialistName'] ?? 'Մասնագետ';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AdminTheme.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AdminTheme.borderColor)),
+        title: Text('Մերժել հայտը - $specName', style: const TextStyle(color: AdminTheme.textPrimary, fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AdminTheme.warningColor.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AdminTheme.warningColor),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: AdminTheme.warningColor, size: 20),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '⚠️ Անպայման կապվեք տվյալ մասնագետի հետ, բացատրեք, թե ինչու եք մերժել, որպեսզի մասնագետը նորից փորձի փոխել իր հեռախոսահամարը:',
+                      style: TextStyle(fontSize: 12, color: AdminTheme.textPrimary, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: noteController,
+              decoration: const InputDecoration(
+                labelText: 'Մերժման պատճառ (ըստ ցանկության)',
+                hintText: 'Մուտքագրեք պատճառը...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Չեղարկել', style: TextStyle(color: AdminTheme.textSecondary)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.errorColor),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await widget.apiClient.dio.post(
+                  '/specialist-phone-requests/$reqId/reject',
+                  data: {'note': noteController.text.trim()},
+                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Հայտը մերժվեց: Խնդրում ենք կապվել մասնագետի հետ:'),
+                      backgroundColor: AdminTheme.warningColor,
+                    ),
+                  );
+                  _fetchPhoneRequests();
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Մերժման սխալ․ ${ErrorFormatter.format(e)}'),
+                      backgroundColor: AdminTheme.errorColor,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Մերժել Հայտը', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _toggleBlock(SpecialistModel specialist) async {
@@ -261,6 +388,9 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     final bioRuController = TextEditingController(text: specialist?.bioRu ?? '');
 
     final phoneController = TextEditingController(text: specialist?.phone ?? '');
+    final List<TextEditingController> additionalPhoneControllers = (specialist?.additionalPhones ?? [])
+        .map((p) => TextEditingController(text: p))
+        .toList();
     final emailController = TextEditingController(text: specialist?.email ?? '');
     final experienceYearsController = TextEditingController(text: specialist != null ? '${specialist.experienceYears}' : '3');
     final workingHoursController = TextEditingController(text: specialist?.workingHours ?? '10:00 - 19:00 (Երկ-Ուրբ)');
@@ -337,23 +467,19 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           TextEditingController activeNameController;
-          TextEditingController activeJobTitleController;
           TextEditingController activeBioController;
           String langHintSuffix = '';
 
           if (activeLang == 'en') {
             activeNameController = nameEnController;
-            activeJobTitleController = jobTitleEnController;
             activeBioController = bioEnController;
             langHintSuffix = '(🇬🇧 English)';
           } else if (activeLang == 'ru') {
             activeNameController = nameRuController;
-            activeJobTitleController = jobTitleRuController;
             activeBioController = bioRuController;
             langHintSuffix = '(🇷🇺 Русский)';
           } else {
             activeNameController = nameHyController;
-            activeJobTitleController = jobTitleHyController;
             activeBioController = bioHyController;
             langHintSuffix = '(🇦🇲 Հայերեն)';
           }
@@ -621,24 +747,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                         labelText: 'Անուն Ազգանուն $langHintSuffix *',
                                         hintText: 'օր․ Անի Սարգսյան',
                                         prefixIcon: const Icon(Icons.person_outline),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    TextField(
-                                      controller: activeJobTitleController,
-                                      decoration: InputDecoration(
-                                        labelText: 'Պաշտոն (Job Title) $langHintSuffix',
-                                        hintText: 'օր․ Ավագ Վարսահարդար (Top Stylist)',
-                                        prefixIcon: const Icon(Icons.work_outline),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    TextField(
-                                      controller: emailController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Էլ․ փոստ (Email)',
-                                        hintText: 'specialist@movaa.am',
-                                        prefixIcon: Icon(Icons.email_outlined),
                                       ),
                                     ),
                                     const SizedBox(height: 14),
@@ -1111,6 +1219,11 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     final workplacesJsonStr = jsonEncode(workplacesList);
                                     final combinedWorkingHours = workplacesList.map((w) => '${w['salonName']}: ${w['workingHours']}').join(' | ');
 
+                                    final additionalPhonesList = additionalPhoneControllers
+                                        .map((c) => c.text.trim())
+                                        .where((t) => t.isNotEmpty)
+                                        .toList();
+
                                     final data = {
                                       'name': primaryName,
                                       'nameHy': nameHyController.text.trim().isNotEmpty ? nameHyController.text.trim() : primaryName,
@@ -1122,6 +1235,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                       'jobTitleRu': jobTitleRuController.text.trim().isNotEmpty ? jobTitleRuController.text.trim() : (primaryJobTitle.isNotEmpty ? primaryJobTitle : null),
                                       'category': selectedCategory,
                                       'phone': phoneController.text.trim(),
+                                      'additionalPhones': additionalPhonesList,
+                                      'additionalPhonesJson': jsonEncode(additionalPhonesList),
                                       'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
                                       'salonId': selectedSalonId,
                                       'salonName': selectedSalonName,
@@ -1336,6 +1451,146 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     );
   }
 
+  Widget _buildPhoneRequestsWidget() {
+    final pendingRequests = _phoneRequests.where((r) => r['status'] == 'Pending' || r['Status'] == 'Pending').toList();
+    if (pendingRequests.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AdminTheme.warningColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AdminTheme.warningColor.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.phone_android_rounded, color: AdminTheme.warningColor, size: 22),
+              const SizedBox(width: 10),
+              const Text(
+                '📱 Հեռախոսահամարների փոփոխման հայտեր',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AdminTheme.warningColor,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${pendingRequests.length}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded, color: AdminTheme.textSecondary, size: 20),
+                onPressed: _fetchPhoneRequests,
+                tooltip: 'Թարմացնել հայտերը',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: pendingRequests.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final req = pendingRequests[index];
+              final specName = req['specialistName'] ?? req['SpecialistName'] ?? 'Մասնագետ';
+              final oldPhone = req['oldPrimaryPhone'] ?? req['OldPrimaryPhone'] ?? '';
+              final newPhone = req['newPrimaryPhone'] ?? req['NewPrimaryPhone'] ?? '';
+              final oldAddJson = req['oldAdditionalPhonesJson'] ?? req['OldAdditionalPhonesJson'] ?? '[]';
+              final newAddJson = req['newAdditionalPhonesJson'] ?? req['NewAdditionalPhonesJson'] ?? '[]';
+
+              List<String> parseAddPhones(String jsonStr) {
+                try {
+                  if (jsonStr.isEmpty || jsonStr == '[]') return [];
+                  final List p = jsonDecode(jsonStr);
+                  return p.map((e) => e.toString()).toList();
+                } catch (_) {
+                  return [];
+                }
+              }
+
+              final oldAddList = parseAddPhones(oldAddJson.toString());
+              final newAddList = parseAddPhones(newAddJson.toString());
+
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AdminTheme.cardBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AdminTheme.borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            specName,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Text('Ընթացիկ՝ ', style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary)),
+                              Text(
+                                '$oldPhone${oldAddList.isNotEmpty ? " (${oldAddList.join(', ')})" : ""}',
+                                style: const TextStyle(fontSize: 12, color: AdminTheme.errorColor, decoration: TextDecoration.lineThrough),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.arrow_right_alt_rounded, color: AdminTheme.accentColor, size: 20),
+                              const SizedBox(width: 8),
+                              const Text('Նոր՝ ', style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary)),
+                              Text(
+                                '$newPhone${newAddList.isNotEmpty ? " (${newAddList.join(', ')})" : ""}',
+                                style: const TextStyle(fontSize: 13, color: AdminTheme.successColor, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ElevatedButton.icon(
+                      onPressed: () => _approvePhoneRequest(req),
+                      icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
+                      label: const Text('ՀԱՍՏԱՏԵԼ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AdminTheme.successColor,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => _rejectPhoneRequest(req),
+                      icon: const Icon(Icons.cancel_outlined, size: 16, color: AdminTheme.errorColor),
+                      label: const Text('ՄԵՐԺԵԼ', style: TextStyle(color: AdminTheme.errorColor, fontWeight: FontWeight.bold, fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AdminTheme.errorColor),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredSpecialists;
@@ -1400,6 +1655,9 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
             ],
           ),
           const SizedBox(height: 20),
+
+          // Phone Change Requests Section
+          _buildPhoneRequestsWidget(),
 
           // Content List
           Expanded(

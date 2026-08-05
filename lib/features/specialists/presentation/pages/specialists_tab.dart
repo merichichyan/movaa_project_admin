@@ -104,6 +104,74 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     }
   }
 
+  void _showChangePasswordDialog(SpecialistModel specialist) {
+    final passwordController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Փոխել գաղտնաբառը - ${specialist.name}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Մուտքագրեք նոր գաղտնաբառը (նվազագույնը 6 նիշ)․'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Նոր գաղտնաբառ',
+                prefixIcon: Icon(Icons.lock_outline),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Չեղարկել'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final newPass = passwordController.text.trim();
+              if (newPass.length < 6) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Գաղտնաբառը պետք է լինի առնվազն 6 նիշ')),
+                );
+                return;
+              }
+              Navigator.pop(ctx);
+              try {
+                await widget.apiClient.dio.post(
+                  '/specialists/${specialist.id}/password',
+                  data: {'newPassword': newPass},
+                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Գաղտնաբառը հաջողությամբ փոխվեց ${specialist.name}-ի համար'),
+                      backgroundColor: AdminTheme.successColor,
+                    ),
+                  );
+                  _fetchSpecialists();
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Գաղտնաբառի փոփոխման սխալ․ ${ErrorFormatter.format(e)}'),
+                      backgroundColor: AdminTheme.errorColor,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Պահպանել'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _showSpecialistModal({SpecialistModel? specialist}) async {
     if (_dbCategories.isEmpty) {
       await _fetchDbCategories();
@@ -1383,6 +1451,12 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                     icon: const Icon(Icons.edit_outlined, color: AdminTheme.accentColor),
                                     onPressed: () => _showSpecialistModal(specialist: sp),
                                     tooltip: 'Խմբագրել',
+                                  ),
+                                  // Change Password Button
+                                  IconButton(
+                                    icon: const Icon(Icons.key_outlined, color: AdminTheme.warningColor),
+                                    onPressed: () => _showChangePasswordDialog(sp),
+                                    tooltip: 'Փոխել գաղտնաբառը',
                                   ),
                                   // Block / Unblock Toggle
                                   IconButton(

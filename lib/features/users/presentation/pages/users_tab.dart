@@ -77,68 +77,79 @@ class _UsersTabState extends State<UsersTab> {
 
   void _showChangePasswordDialog(UserModel user) {
     final passwordController = TextEditingController();
+    bool isObscured = true;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Փոխել գաղտնաբառը - ${user.fullName}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Մուտքագրեք նոր գաղտնաբառը (նվազագույնը 6 նիշ)․'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Նոր գաղտնաբառ',
-                prefixIcon: Icon(Icons.lock_outline),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Փոխել գաղտնաբառը - ${user.fullName}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Մուտքագրեք նոր գաղտնաբառը (նվազագույնը 6 նիշ)․'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: passwordController,
+                obscureText: isObscured,
+                decoration: InputDecoration(
+                  labelText: 'Նոր գաղտնաբառ',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(isObscured ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                    onPressed: () {
+                      setDialogState(() {
+                        isObscured = !isObscured;
+                      });
+                    },
+                    tooltip: isObscured ? 'Ցուցադրել գաղտնաբառը' : 'Թաքցնել գաղտնաբառը',
+                  ),
+                ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Չեղարկել'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final newPass = passwordController.text.trim();
+                if (newPass.length < 6) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Գաղտնաբառը պետք է լինի առնվազն 6 նիշ')),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx);
+                try {
+                  await widget.apiClient.dio.post(
+                    '/users/${user.id}/password',
+                    data: {'newPassword': newPass},
+                  );
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Գաղտնաբառը հաջողությամբ փոխվեց ${user.fullName}-ի համար'),
+                        backgroundColor: AdminTheme.successColor,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Գաղտնաբառի փոփոխման սխալ․ ${ErrorFormatter.format(e)}'),
+                        backgroundColor: AdminTheme.errorColor,
+                      ),
+                    );
+                  }
+                }
+              },
+              child: const Text('Պահպանել'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Չեղարկել'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newPass = passwordController.text.trim();
-              if (newPass.length < 6) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Գաղտնաբառը պետք է լինի առնվազն 6 նիշ')),
-                );
-                return;
-              }
-              Navigator.pop(ctx);
-              try {
-                await widget.apiClient.dio.post(
-                  '/users/${user.id}/password',
-                  data: {'newPassword': newPass},
-                );
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Գաղտնաբառը հաջողությամբ փոխվեց ${user.fullName}-ի համար'),
-                      backgroundColor: AdminTheme.successColor,
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Գաղտնաբառի փոփոխման սխալ․ ${ErrorFormatter.format(e)}'),
-                      backgroundColor: AdminTheme.errorColor,
-                    ),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.accentColor),
-            child: const Text('Պահպանել', style: TextStyle(color: Colors.white)),
-          ),
-        ],
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
 import '../../../../core/utils/error_formatter.dart';
@@ -106,68 +107,133 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
 
   void _showChangePasswordDialog(SpecialistModel specialist) {
     final passwordController = TextEditingController();
+    bool isObscured = true;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Փոխել գաղտնաբառը - ${specialist.name}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Մուտքագրեք նոր գաղտնաբառը (նվազագույնը 6 նիշ)․'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Նոր գաղտնաբառ',
-                prefixIcon: Icon(Icons.lock_outline),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Փոխել գաղտնաբառը - ${specialist.name}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Մուտքագրեք նոր գաղտնաբառը (նվազագույնը 6 նիշ)․'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: passwordController,
+                obscureText: isObscured,
+                decoration: InputDecoration(
+                  labelText: 'Նոր գաղտնաբառ',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(isObscured ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                    onPressed: () {
+                      setDialogState(() {
+                        isObscured = !isObscured;
+                      });
+                    },
+                    tooltip: isObscured ? 'Ցուցադրել գաղտնաբառը' : 'Թաքցնել գաղտնաբառը',
+                  ),
+                ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Չեղարկել'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final newPass = passwordController.text.trim();
+                if (newPass.length < 6) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Գաղտնաբառը պետք է լինի առնվազն 6 նիշ')),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx);
+                try {
+                  try {
+                    await widget.apiClient.dio.post(
+                      '/specialists/${specialist.id}/password',
+                      data: {'newPassword': newPass},
+                    );
+                  } catch (e) {
+                    if (e is DioException && e.response?.statusCode == 404) {
+                      bool success = false;
+                      try {
+                        final usersRes = await widget.apiClient.dio.get('/users');
+                        if (usersRes.data is List) {
+                          final spPhoneClean = specialist.phone.replaceAll(RegExp(r'\D'), '');
+                          final spEmailClean = (specialist.email ?? '').trim().toLowerCase();
+
+                          dynamic matchingUser;
+                          for (final u in (usersRes.data as List)) {
+                            final uPhoneClean = (u['phone'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
+                            final uEmailClean = (u['email'] ?? '').toString().trim().toLowerCase();
+                            if ((spPhoneClean.isNotEmpty && uPhoneClean.isNotEmpty &&
+                                 (uPhoneClean.endsWith(spPhoneClean) || spPhoneClean.endsWith(uPhoneClean))) ||
+                                (spEmailClean.isNotEmpty && uEmailClean == spEmailClean)) {
+                              matchingUser = u;
+                              break;
+                            }
+                          }
+
+                          if (matchingUser != null && matchingUser['id'] != null) {
+                            await widget.apiClient.dio.post(
+                              '/users/${matchingUser['id']}/password',
+                              data: {'newPassword': newPass},
+                            );
+                            success = true;
+                          }
+                        }
+                      } catch (_) {}
+
+                      if (!success) {
+                        try {
+                          await widget.apiClient.dio.post(
+                            '/auth/change-password',
+                            data: {
+                              'phone': specialist.phone,
+                              'newPassword': newPass,
+                            },
+                          );
+                          success = true;
+                        } catch (_) {}
+                      }
+
+                      if (!success) {
+                        rethrow;
+                      }
+                    } else {
+                      rethrow;
+                    }
+                  }
+
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Գաղտնաբառը հաջողությամբ փոխվեց ${specialist.name}-ի համար'),
+                        backgroundColor: AdminTheme.successColor,
+                      ),
+                    );
+                    _fetchSpecialists();
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Գաղտնաբառի փոփոխման սխալ․ ${ErrorFormatter.format(e)}'),
+                        backgroundColor: AdminTheme.errorColor,
+                      ),
+                    );
+                  }
+                }
+              },
+              child: const Text('Պահպանել'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Չեղարկել'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newPass = passwordController.text.trim();
-              if (newPass.length < 6) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Գաղտնաբառը պետք է լինի առնվազն 6 նիշ')),
-                );
-                return;
-              }
-              Navigator.pop(ctx);
-              try {
-                await widget.apiClient.dio.post(
-                  '/specialists/${specialist.id}/password',
-                  data: {'newPassword': newPass},
-                );
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Գաղտնաբառը հաջողությամբ փոխվեց ${specialist.name}-ի համար'),
-                      backgroundColor: AdminTheme.successColor,
-                    ),
-                  );
-                  _fetchSpecialists();
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Գաղտնաբառի փոփոխման սխալ․ ${ErrorFormatter.format(e)}'),
-                      backgroundColor: AdminTheme.errorColor,
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text('Պահպանել'),
-          ),
-        ],
       ),
     );
   }

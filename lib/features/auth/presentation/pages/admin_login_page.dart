@@ -14,8 +14,8 @@ class AdminLoginPage extends StatefulWidget {
 
 class _AdminLoginPageState extends State<AdminLoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController(text: 'merichichyan');
-  final _passwordController = TextEditingController(text: 'Meri.12345');
+  final _usernameController = TextEditingController(text: 'rootadmin');
+  final _passwordController = TextEditingController(text: 'Admin2026!');
 
   bool _isPasswordVisible = false;
   bool _isLoading = false;
@@ -30,13 +30,25 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     });
 
     try {
-      final response = await widget.apiClient.dio.post(
-        '/auth/login',
-        data: {
-          'username': _usernameController.text.trim(),
-          'password': _passwordController.text.trim(),
-        },
-      );
+      final username = _usernameController.text.trim();
+      final password = _passwordController.text.trim();
+      final loginPayload = {
+        'username': username,
+        'phone': username,
+        'phoneNumber': username,
+        'password': password,
+      };
+
+      dynamic response;
+      try {
+        response = await widget.apiClient.dio.post('/admin/login', data: loginPayload);
+      } catch (_) {
+        try {
+          response = await widget.apiClient.dio.post('/auth/login', data: loginPayload);
+        } catch (_) {
+          response = await widget.apiClient.dio.post('/login', data: loginPayload);
+        }
+      }
 
       final data = response.data as Map<String, dynamic>;
       final token = data['token'] as String?;
@@ -167,12 +179,12 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                       const SizedBox(height: 20),
                     ],
 
-                    // Username / Phone field
+                    // Username field
                     TextFormField(
                       controller: _usernameController,
                       enabled: !_isLoading,
                       decoration: const InputDecoration(
-                        labelText: 'Մուտքանուն (Phone / Login)',
+                        labelText: 'Մուտքանուն',
                         prefixIcon: Icon(Icons.person_outline, color: AdminTheme.textSecondary),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Մուտքագրեք մուտքանունը' : null,

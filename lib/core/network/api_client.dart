@@ -10,8 +10,8 @@ class ApiClient {
     dio = Dio(
       BaseOptions(
         baseUrl: initialBaseUrl ?? baseUrl,
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 10),
+        connectTimeout: const Duration(seconds: 45),
+        receiveTimeout: const Duration(seconds: 45),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -27,7 +27,23 @@ class ApiClient {
           }
           return handler.next(options);
         },
-        onError: (DioException e, handler) {
+        onError: (DioException e, handler) async {
+          // If connection or response times out (e.g. Render free tier cold start waking up), retry once automatically
+          if ((e.type == DioExceptionType.connectionTimeout ||
+                  e.type == DioExceptionType.receiveTimeout ||
+                  e.type == DioExceptionType.connectionError) &&
+              (e.requestOptions.extra['retried'] != true)) {
+            e.requestOptions.extra['retried'] = true;
+            await Future.delayed(const Duration(seconds: 3));
+            try {
+              final response = await dio.fetch(e.requestOptions);
+              return handler.resolve(response);
+            } catch (retryErr) {
+              if (retryErr is DioException) {
+                return handler.next(retryErr);
+              }
+            }
+          }
           return handler.next(e);
         },
       ),

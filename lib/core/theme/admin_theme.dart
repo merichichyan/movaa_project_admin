@@ -14,6 +14,7 @@ class AdminTheme {
   static const Color textPrimary = Color(0xFFF8FAFC); // Slate 50
   static const Color textSecondary = Color(0xFF94A3B8); // Slate 400
   static const Color borderColor = Color(0xFF334155); // Slate 700
+  static const Color inputBg = Color(0xFF0F172A); // Slate 900
 
   static ThemeData get darkTheme {
     return ThemeData.dark().copyWith(

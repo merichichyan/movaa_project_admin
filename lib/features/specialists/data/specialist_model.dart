@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'social_link_model.dart';
 
 class SpecialistModel {
   final String id;
@@ -19,6 +20,7 @@ class SpecialistModel {
   final String servicesJson;
   final String workplacesJson;
   final String additionalPhonesJson;
+  final List<SocialLinkModel> socialLinks;
   final bool isBlocked;
   final bool isActivated;
   final String? createdAt;
@@ -43,6 +45,7 @@ class SpecialistModel {
     this.commissionRate = 0.0,
     this.servicesJson = '[]',
     this.workplacesJson = '[]',
+    this.socialLinks = const [],
     required this.isBlocked,
     this.isActivated = false,
     this.createdAt,
@@ -82,6 +85,14 @@ class SpecialistModel {
   }
 
   factory SpecialistModel.fromJson(Map<String, dynamic> json) {
+    List<SocialLinkModel> parsedSocialLinks = [];
+    try {
+      final rawList = json['socialLinks'] ?? json['SocialLinks'];
+      if (rawList is List) {
+        parsedSocialLinks = rawList.map((e) => SocialLinkModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      }
+    } catch (_) {}
+
     return SpecialistModel(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
@@ -101,6 +112,7 @@ class SpecialistModel {
       commissionRate: (json['commissionRate'] as num?)?.toDouble() ?? 0.0,
       servicesJson: json['servicesJson']?.toString() ?? json['ServicesJson']?.toString() ?? '[]',
       workplacesJson: json['workplacesJson']?.toString() ?? json['WorkplacesJson']?.toString() ?? '[]',
+      socialLinks: parsedSocialLinks,
       isBlocked: json['isBlocked'] == true,
       isActivated: json['isActivated'] == true,
       createdAt: json['createdAt']?.toString(),

@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
 import '../../../../core/utils/error_formatter.dart';
 import '../../../../core/services/translation_service.dart';
 import '../../../../core/utils/image_picker_helper.dart';
+import '../../../../core/utils/social_helper.dart';
+import '../../../specialists/data/social_link_model.dart' show SocialLinkModel;
 import '../../data/salon_model.dart';
-
 class SalonsTab extends StatefulWidget {
   final ApiClient apiClient;
 
@@ -1132,6 +1134,12 @@ class _SalonsTabState extends State<SalonsTab> {
                                     ),
                                   ),
                                   const SizedBox(width: 12),
+                                  // Social Links
+                                  IconButton(
+                                    icon: const Icon(Icons.share_rounded, color: Color(0xFF29A9EA)),
+                                    onPressed: () => _showAdminSalonSocialLinksDialog(salon),
+                                    tooltip: 'Սոց. Հղումներ',
+                                  ),
                                   // View Info
                                   IconButton(
                                     icon: const Icon(Icons.info_outline, color: AdminTheme.textSecondary),
@@ -1162,6 +1170,307 @@ class _SalonsTabState extends State<SalonsTab> {
           ),
         ],
       ),
+    );
+  }
+
+  // ─── ADMIN SOCIAL LINKS DIALOG ─────────────────────────────────────────────
+
+  Future<void> _showAdminSalonSocialLinksDialog(SalonModel salon) async {
+    List<SocialLinkModel> links = [];
+
+    // Load existing links
+    try {
+      final res = await widget.apiClient.dio.get('/salons/${salon.id}/social-links');
+      if (res.data is List) {
+        links = (res.data as List).map((e) => SocialLinkModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      }
+    } catch (e) {
+      debugPrint('Error loading social links: $e');
+    }
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
+            child: Container(
+              width: 560,
+              constraints: const BoxConstraints(maxWidth: 580, maxHeight: 700),
+              decoration: BoxDecoration(
+                color: AdminTheme.cardBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AdminTheme.borderColor, width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 30, offset: const Offset(0, 12)),
+                ],
+              ),
+              child: Column(
+                children: [
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF29A9EA).withValues(alpha: 0.12),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                      border: const Border(bottom: BorderSide(color: AdminTheme.borderColor)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF29A9EA).withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.share_rounded, color: Color(0xFF29A9EA), size: 22),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Սոց. Հղումներ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary)),
+                              Text(salon.name, style: const TextStyle(fontSize: 12, color: AdminTheme.textSecondary)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, color: AdminTheme.textSecondary, size: 20),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Links List
+                  Expanded(
+                    child: links.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.share_rounded, size: 48, color: AdminTheme.borderColor),
+                                const SizedBox(height: 12),
+                                const Text('Սոց. հղումներ չկան', style: TextStyle(color: AdminTheme.textSecondary, fontSize: 14)),
+                              ],
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: links.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            itemBuilder: (_, i) {
+                              final link = links[i];
+                              final color = SocialHelper.getBrandColor(link.platform);
+                              return Container(
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: color.withValues(alpha: 0.25)),
+                                ),
+                                child: ListTile(
+                                  leading: Container(
+                                    width: 36, height: 36,
+                                    decoration: BoxDecoration(color: color.withValues(alpha: 0.15), shape: BoxShape.circle),
+                                    child: Icon(SocialHelper.getIconData(link.platform), color: color, size: 18),
+                                  ),
+                                  title: Text(SocialHelper.getDisplayName(link.platform), style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 13)),
+                                  subtitle: Text(link.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AdminTheme.textSecondary)),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                                        color: color,
+                                        onPressed: () => launchUrl(Uri.parse(link.url), mode: LaunchMode.externalApplication),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                                        color: AdminTheme.errorColor,
+                                        onPressed: () async {
+                                          try {
+                                            await widget.apiClient.dio.delete('/salons/${salon.id}/social-links/${link.id}');
+                                            setDialogState(() => links.removeWhere((l) => l.id == link.id));
+                                          } catch (e) {
+                                            if (mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('Ջնջման սխալ: ${ErrorFormatter.format(e)}'), backgroundColor: AdminTheme.errorColor),
+                                              );
+                                            }
+                                          }
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                  // Add new link button
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: _AdminAddSalonSocialLinkWidget(
+                      onAdd: (url, platform) async {
+                        try {
+                          final res = await widget.apiClient.dio.post(
+                            '/salons/${salon.id}/social-links',
+                            data: {
+                              'url': url,
+                              if (platform != null) 'platform': SocialHelper.platformToString(platform),
+                            },
+                          );
+                          if (res.data != null) {
+                            final newLink = SocialLinkModel.fromJson(Map<String, dynamic>.from(res.data as Map));
+                            setDialogState(() => links.add(newLink));
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Ավելացման սխալ: ${ErrorFormatter.format(e)}'), backgroundColor: AdminTheme.errorColor),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AdminAddSalonSocialLinkWidget extends StatefulWidget {
+  final Future<void> Function(String url, SocialPlatform? platform) onAdd;
+  const _AdminAddSalonSocialLinkWidget({required this.onAdd});
+
+  @override
+  State<_AdminAddSalonSocialLinkWidget> createState() => _AdminAddSalonSocialLinkWidgetState();
+}
+
+class _AdminAddSalonSocialLinkWidgetState extends State<_AdminAddSalonSocialLinkWidget> {
+  final _urlController = TextEditingController();
+  SocialPlatform? _detectedPlatform;
+  bool _isAdding = false;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Divider(color: AdminTheme.borderColor),
+        const SizedBox(height: 8),
+        const Text(
+          'ԱՎԵԼԱՑՆԵԼ ՆՈՐ ՀՂՈՒՄ',
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, letterSpacing: 0.5),
+        ),
+        const SizedBox(height: 8),
+        // Platform chips
+        Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: SocialPlatform.values.map((p) {
+            final selected = _detectedPlatform == p;
+            final color = SocialHelper.getBrandColor(p);
+            return GestureDetector(
+              onTap: () => setState(() => _detectedPlatform = p),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: selected ? color.withValues(alpha: 0.2) : AdminTheme.inputBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: selected ? color : AdminTheme.borderColor),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(SocialHelper.getIconData(p), color: selected ? color : AdminTheme.textSecondary, size: 12),
+                    const SizedBox(width: 4),
+                    Text(
+                      SocialHelper.getDisplayName(p),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                        color: selected ? color : AdminTheme.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _urlController,
+                style: const TextStyle(fontSize: 13, color: AdminTheme.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'https://...',
+                  hintStyle: const TextStyle(fontSize: 13, color: AdminTheme.textSecondary),
+                  prefixIcon: const Icon(Icons.link, size: 18, color: AdminTheme.textSecondary),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  filled: true,
+                  fillColor: AdminTheme.inputBg,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AdminTheme.accentColor)),
+                ),
+                onChanged: (val) {
+                  final platform = SocialHelper.detectPlatform(val);
+                  setState(() => _detectedPlatform = platform);
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              height: 42,
+              child: ElevatedButton(
+                onPressed: _isAdding
+                    ? null
+                    : () async {
+                        final rawUrl = _urlController.text.trim();
+                        if (rawUrl.isEmpty) return;
+                        setState(() => _isAdding = true);
+                        await widget.onAdd(rawUrl, _detectedPlatform);
+                        if (mounted) {
+                          setState(() {
+                            _isAdding = false;
+                            _urlController.clear();
+                            _detectedPlatform = null;
+                          });
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AdminTheme.accentColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                ),
+                child: _isAdding
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Ավելացնել', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

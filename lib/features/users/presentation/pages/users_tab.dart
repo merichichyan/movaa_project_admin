@@ -315,8 +315,17 @@ class _UsersTabState extends State<UsersTab> {
     );
   }
 
+
+
+  List<UserModel> get _allRegularUsers {
+    return _users.where((u) {
+      final r = u.role.toLowerCase();
+      return r != 'salon' && r != 'specialist';
+    }).toList();
+  }
+
   List<UserModel> get _filteredUsers {
-    return _users.where((user) {
+    return _allRegularUsers.where((user) {
       final matchesQuery = user.fullName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           user.phone.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           user.email.toLowerCase().contains(_searchQuery.toLowerCase());
@@ -393,7 +402,7 @@ class _UsersTabState extends State<UsersTab> {
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
                   ),
                   Text(
-                    'Ընդհանուր՝ ${_users.length} օգտատեր',
+                    'Ընդհանուր՝ ${_allRegularUsers.length} օգտատեր',
                     style: const TextStyle(fontSize: 13, color: AdminTheme.textSecondary),
                   ),
                 ],

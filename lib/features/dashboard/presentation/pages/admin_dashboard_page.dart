@@ -6,6 +6,7 @@ import '../../../categories/presentation/pages/categories_tab.dart';
 import '../../../offers/presentation/pages/offers_tab.dart';
 import '../../../resources/presentation/pages/salon_resources_tab.dart';
 import '../../../salons/presentation/pages/salons_tab.dart';
+import '../../../specialists/presentation/pages/phone_requests_tab.dart';
 import '../../../specialists/presentation/pages/specialists_tab.dart';
 import '../../../users/presentation/pages/users_tab.dart';
 
@@ -95,6 +96,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 _buildNavItem(3, Icons.category_outlined, Icons.category, '4․ Categories (Կատեգորիաներ)'),
                 _buildNavItem(4, Icons.local_offer_outlined, Icons.local_offer, '5․ Offers (Զեղչեր)'),
                 _buildNavItem(5, Icons.chair_outlined, Icons.chair_rounded, '6․ Resources (Ռեսուրսներ)'),
+                _buildNavItem(6, Icons.phone_android_outlined, Icons.phone_android_rounded, '7․ Phone Requests (Հեռախոսի հայտեր)'),
 
                 const Spacer(),
 
@@ -163,15 +165,47 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
           // Main Content View
           Expanded(
-            child: IndexedStack(
-              index: _selectedIndex,
+            child: Column(
               children: [
-                UsersTab(apiClient: widget.apiClient),
-                SalonsTab(apiClient: widget.apiClient),
-                SpecialistsTab(apiClient: widget.apiClient),
-                CategoriesTab(apiClient: widget.apiClient),
-                OffersTab(apiClient: widget.apiClient),
-                SalonResourcesTab(apiClient: widget.apiClient),
+                // Global Header Bar with Branch Switcher Context
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  decoration: const BoxDecoration(
+                    color: AdminTheme.cardBg,
+                    border: Border(bottom: BorderSide(color: AdminTheme.borderColor)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Salon Management Platform',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                          ),
+                          Text(
+                            'Multi-Branch Organization & Resource Control',
+                            style: TextStyle(fontSize: 12, color: AdminTheme.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: IndexedStack(
+                    index: _selectedIndex,
+                    children: [
+                      UsersTab(apiClient: widget.apiClient),
+                      SalonsTab(apiClient: widget.apiClient),
+                      SpecialistsTab(apiClient: widget.apiClient),
+                      CategoriesTab(apiClient: widget.apiClient),
+                      OffersTab(apiClient: widget.apiClient),
+                      SalonResourcesTab(apiClient: widget.apiClient),
+                      PhoneRequestsTab(apiClient: widget.apiClient),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

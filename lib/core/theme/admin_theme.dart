@@ -5,6 +5,7 @@ class AdminTheme {
   static const Color darkBg = Color(0xFF0F172A); // Slate 900
   static const Color sidebarBg = Color(0xFF1E293B); // Slate 800
   static const Color cardBg = Color(0xFF1E293B);
+  static const Color primaryColor = Color(0xFF6366F1); // Primary / Accent color
   static const Color accentColor = Color(0xFF6366F1); // Indigo 500
   static const Color accentGradientStart = Color(0xFF6366F1);
   static const Color accentGradientEnd = Color(0xFFA855F7); // Purple 500

@@ -6,7 +6,9 @@ class BranchModel {
   final String name;
   final String address;
   final String phone;
+  final String workingHours;
   final String status;
+  final List<String> categories;
 
   BranchModel({
     required this.id,
@@ -14,17 +16,27 @@ class BranchModel {
     required this.name,
     required this.address,
     required this.phone,
+    this.workingHours = "09:00 - 18:00",
     required this.status,
+    this.categories = const [],
   });
 
   factory BranchModel.fromJson(Map<String, dynamic> json) {
+    List<String> parsedCategories = [];
+    final catsRaw = json['categories'] ?? json['Categories'] ?? json['categoriesJson'] ?? json['CategoriesJson'];
+    if (catsRaw is List) {
+      parsedCategories = catsRaw.map((e) => e.toString()).toList();
+    }
+
     return BranchModel(
       id: json['id']?.toString() ?? json['Id']?.toString() ?? '',
       organizationId: json['organizationId']?.toString() ?? json['OrganizationId']?.toString() ?? '',
       name: json['name']?.toString() ?? json['Name']?.toString() ?? 'Branch',
       address: json['address']?.toString() ?? json['Address']?.toString() ?? '',
       phone: json['phone']?.toString() ?? json['Phone']?.toString() ?? '',
+      workingHours: json['workingHours']?.toString() ?? json['WorkingHours']?.toString() ?? '09:00 - 18:00',
       status: json['status']?.toString() ?? json['Status']?.toString() ?? 'ACTIVE',
+      categories: parsedCategories,
     );
   }
 }

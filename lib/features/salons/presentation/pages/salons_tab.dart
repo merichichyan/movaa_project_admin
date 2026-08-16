@@ -1134,6 +1134,12 @@ class _SalonsTabState extends State<SalonsTab> {
                                     ),
                                   ),
                                   const SizedBox(width: 12),
+                                  // Branches Management
+                                  IconButton(
+                                    icon: const Icon(Icons.storefront_outlined, color: AdminTheme.primaryColor),
+                                    onPressed: () => _showSalonBranchesDialog(salon),
+                                    tooltip: 'Մասնաճյուղեր (Branches)',
+                                  ),
                                   // Social Links
                                   IconButton(
                                     icon: const Icon(Icons.share_rounded, color: Color(0xFF29A9EA)),
@@ -1343,6 +1349,350 @@ class _SalonsTabState extends State<SalonsTab> {
           );
         },
       ),
+    );
+  }
+
+  Future<void> _showSalonBranchesDialog(SalonModel salon) async {
+    List<dynamic> branches = [];
+    bool isLoadingBranches = true;
+
+    Future<void> loadBranches(StateSetter setDialogState) async {
+      try {
+        final res = await widget.apiClient.dio.get('/admin/salons/${salon.id}/branches');
+        if (res.data is List) {
+          setDialogState(() {
+            branches = res.data as List;
+            isLoadingBranches = false;
+          });
+        } else {
+          setDialogState(() => isLoadingBranches = false);
+        }
+      } catch (e) {
+        if (mounted) setDialogState(() => isLoadingBranches = false);
+      }
+    }
+
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            if (isLoadingBranches) {
+              loadBranches(setDialogState);
+            }
+
+            return Dialog(
+              backgroundColor: AdminTheme.cardBg,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: Container(
+                width: 780,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.storefront_outlined, color: AdminTheme.accentColor, size: 24),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Մասնաճյուղեր (Branches) - ${salon.name}',
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+                          ),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () async {
+                            await _showAddEditBranchModal(salon: salon);
+                            setDialogState(() => isLoadingBranches = true);
+                          },
+                          icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
+                          label: const Text('Ավելացնել Մասնաճյուղ', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AdminTheme.accentColor,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(Icons.close, color: AdminTheme.textSecondary),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (isLoadingBranches)
+                      const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
+                    else if (branches.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(32),
+                        alignment: Alignment.center,
+                        child: const Column(
+                          children: [
+                            Icon(Icons.store_outlined, size: 48, color: AdminTheme.textSecondary),
+                            SizedBox(height: 12),
+                            Text('Այս սրահն ունի 0 մասնաճյուղ: Ավելացրեք առաջին մասնաճյուղը:', style: TextStyle(color: AdminTheme.textSecondary, fontSize: 13)),
+                          ],
+                        ),
+                      )
+                    else
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Table(
+                            columnWidths: const {
+                              0: FlexColumnWidth(2),
+                              1: FlexColumnWidth(2.5),
+                              2: FlexColumnWidth(1.5),
+                              3: FlexColumnWidth(1.5),
+                              4: FlexColumnWidth(2),
+                              5: IntrinsicColumnWidth(),
+                            },
+                            children: [
+                              TableRow(
+                                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AdminTheme.borderColor))),
+                                children: ['Անվանում', 'Հասցե/Տեղանք', 'Հեռախոս', 'Ժամեր', 'Կատեգորիաներ', 'Գործողություն'].map((h) {
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                                    child: Text(h, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AdminTheme.textSecondary)),
+                                  );
+                                }).toList(),
+                              ),
+                              ...branches.map((b) {
+                                final bMap = b as Map<String, dynamic>;
+                                final catsRaw = bMap['categories'] ?? bMap['categoriesJson'] ?? bMap['CategoriesJson'];
+                                List<dynamic> cats = [];
+                                if (catsRaw is List) {
+                                  cats = catsRaw;
+                                } else if (catsRaw is String && catsRaw.startsWith('[')) {
+                                  try { cats = jsonDecode(catsRaw); } catch (_) {}
+                                }
+
+                                return TableRow(
+                                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AdminTheme.borderColor))),
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                                      child: Text(bMap['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AdminTheme.textPrimary)),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                                      child: Text(bMap['address']?.toString() ?? '', style: const TextStyle(fontSize: 12, color: AdminTheme.textPrimary)),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                                      child: Text(bMap['phone']?.toString() ?? '—', style: const TextStyle(fontSize: 12, color: AdminTheme.textPrimary)),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                                      child: Text(bMap['workingHours']?.toString() ?? '09:00 - 18:00', style: const TextStyle(fontSize: 12, color: AdminTheme.textPrimary)),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                                      child: Wrap(
+                                        spacing: 4,
+                                        runSpacing: 4,
+                                        children: cats.map((c) {
+                                          return Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(color: AdminTheme.accentColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                                            child: Text(c.toString(), style: const TextStyle(fontSize: 10, color: AdminTheme.accentColor, fontWeight: FontWeight.w600)),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(Icons.edit_outlined, color: AdminTheme.accentColor, size: 18),
+                                          onPressed: () async {
+                                            await _showAddEditBranchModal(salon: salon, branch: bMap);
+                                            setDialogState(() => isLoadingBranches = true);
+                                          },
+                                          tooltip: 'Խմբագրել',
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.delete_outline_rounded, color: AdminTheme.errorColor, size: 18),
+                                          onPressed: () async {
+                                            try {
+                                              await widget.apiClient.dio.delete('/admin/branches/${bMap['id']}');
+                                              setDialogState(() => isLoadingBranches = true);
+                                            } catch (e) {
+                                              if (mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text('Ջնջման սխալ: ${ErrorFormatter.format(e)}'), backgroundColor: AdminTheme.errorColor),
+                                                );
+                                              }
+                                            }
+                                          },
+                                          tooltip: 'Ջնջել',
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _showAddEditBranchModal({required SalonModel salon, Map<String, dynamic>? branch}) async {
+    final isEdit = branch != null;
+    final nameCtrl = TextEditingController(text: isEdit ? branch['name']?.toString() : '');
+    final addressCtrl = TextEditingController(text: isEdit ? branch['address']?.toString() : salon.address);
+    final phoneCtrl = TextEditingController(text: isEdit ? branch['phone']?.toString() : salon.phone);
+    final hoursCtrl = TextEditingController(text: isEdit ? branch['workingHours']?.toString() : '09:00 - 18:00');
+
+    List<String> selectedCategories = [];
+    if (isEdit) {
+      final catsRaw = branch['categories'] ?? branch['categoriesJson'] ?? branch['CategoriesJson'];
+      if (catsRaw is List) {
+        selectedCategories = catsRaw.map((e) => e.toString()).toList();
+      } else if (catsRaw is String && catsRaw.startsWith('[')) {
+        try {
+          selectedCategories = (jsonDecode(catsRaw) as List).map((e) => e.toString()).toList();
+        } catch (_) {}
+      }
+    }
+
+    final availableCategories = _dbCategories.isNotEmpty
+        ? _dbCategories.map((c) => (c['nameHy'] ?? c['name'] ?? '').toString()).where((s) => s.isNotEmpty).toList()
+        : ['Մատնահարդարում', 'Ոտնահարդարում', 'Մազերի խնամք', 'Հոնքերի լամինացիա', 'Դիմահարդարում', 'Մերսում', 'Կոսմետոլոգիա'];
+
+    bool isSaving = false;
+
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return AlertDialog(
+              backgroundColor: AdminTheme.cardBg,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: Text(
+                isEdit ? 'Խմբագրել Մասնաճյուղը' : 'Ավելացնել Մասնաճյուղ',
+                style: const TextStyle(fontWeight: FontWeight.bold, color: AdminTheme.textPrimary),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: nameCtrl,
+                      style: const TextStyle(color: AdminTheme.textPrimary),
+                      decoration: const InputDecoration(labelText: 'Մասնաճյուղի անվանում (օրինակ՝ Կոմիտասի մասնաճյուղ)'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: addressCtrl,
+                      style: const TextStyle(color: AdminTheme.textPrimary),
+                      decoration: const InputDecoration(labelText: 'Հասցե/Տեղանք (օրինակ՝ Կոմիտաս 15, Երևան)'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: phoneCtrl,
+                      style: const TextStyle(color: AdminTheme.textPrimary),
+                      decoration: const InputDecoration(labelText: 'Հեռախոսահամար'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: hoursCtrl,
+                      style: const TextStyle(color: AdminTheme.textPrimary),
+                      decoration: const InputDecoration(labelText: 'Աշխատանքային ժամեր (օրինակ՝ 09:00 - 20:00)'),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Հասանելի Կատեգորիաներ / Ծառայություններ այս մասնաճյուղում:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AdminTheme.textSecondary)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: availableCategories.map((catName) {
+                        final isChecked = selectedCategories.contains(catName);
+                        return FilterChip(
+                          label: Text(catName),
+                          selected: isChecked,
+                          selectedColor: AdminTheme.accentColor.withValues(alpha: 0.25),
+                          checkmarkColor: AdminTheme.accentColor,
+                          labelStyle: TextStyle(
+                            color: isChecked ? AdminTheme.accentColor : AdminTheme.textPrimary,
+                            fontWeight: isChecked ? FontWeight.bold : FontWeight.normal,
+                            fontSize: 12,
+                          ),
+                          onSelected: (val) {
+                            setModalState(() {
+                              if (val) {
+                                selectedCategories.add(catName);
+                              } else {
+                                selectedCategories.remove(catName);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Չեղարկել'),
+                ),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          if (nameCtrl.text.trim().isEmpty || addressCtrl.text.trim().isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Անվանումը և հասցեն պարտադիր են'), backgroundColor: AdminTheme.errorColor),
+                            );
+                            return;
+                          }
+                          setModalState(() => isSaving = true);
+                          try {
+                            final payload = {
+                              'name': nameCtrl.text.trim(),
+                              'address': addressCtrl.text.trim(),
+                              'phone': phoneCtrl.text.trim(),
+                              'workingHours': hoursCtrl.text.trim(),
+                              'categories': selectedCategories,
+                            };
+                            if (isEdit) {
+                              await widget.apiClient.dio.put('/admin/branches/${branch['id']}', data: payload);
+                            } else {
+                              await widget.apiClient.dio.post('/admin/salons/${salon.id}/branches', data: payload);
+                            }
+                            if (context.mounted) Navigator.pop(context);
+                          } catch (e) {
+                            if (context.mounted) {
+                              setModalState(() => isSaving = false);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Պահպանման սխալ: ${ErrorFormatter.format(e)}'), backgroundColor: AdminTheme.errorColor),
+                              );
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.accentColor),
+                  child: isSaving
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Text('Պահպանել', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }

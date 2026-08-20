@@ -44,7 +44,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     _fetchSpecialists();
     _fetchSalons();
     _fetchDbCategories();
-    _fetchPhoneRequests();
   }
 
   Future<void> _fetchDbCategories() async {
@@ -88,18 +87,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         _salons = list;
       });
     } catch (_) {}
-  }
-
-  Future<void> _fetchPhoneRequests() async {
-    try {
-      final response = await widget.apiClient.dio.get('/phone-requests');
-      if (mounted && response.data is List) {
-        setState(() {
-        });
-      }
-    } catch (_) {
-
-    }
   }
 
 
@@ -1629,7 +1616,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                 icon: const Icon(Icons.refresh, color: AdminTheme.accentColor),
                 onPressed: () {
                   _fetchSpecialists();
-                  _fetchPhoneRequests();
                 },
                 tooltip: 'Թարմացնել ցուցակը',
               ),

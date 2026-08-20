@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
 import '../../../../core/utils/error_formatter.dart';
@@ -63,21 +64,14 @@ class _SalonResourcesTabState extends State<SalonResourcesTab> {
   }
 
   Future<void> _deleteResource(String resourceId) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AdminConfirmDialog.show(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AdminTheme.cardBg,
-        title: const Text('Ջնջել Ռեսուրսը', style: TextStyle(color: AdminTheme.textPrimary)),
-        content: const Text('Վստա՞հ եք, որ ցանկանում եք ջնջել այս ռեսուրսը։', style: TextStyle(color: AdminTheme.textSecondary)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Չեղարկել')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AdminTheme.errorColor),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ջնջել', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      title: 'Ջնջել Ռեսուրսը',
+      message: 'Վստա՞հ եք, որ ցանկանում եք ջնջել այս ռեսուրսը։',
+      confirmText: 'Ջնջել',
+      cancelText: 'Չեղարկել',
+      isDanger: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirmed == true) {

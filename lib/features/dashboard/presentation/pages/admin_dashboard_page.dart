@@ -96,7 +96,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 _buildNavItem(3, Icons.category_outlined, Icons.category, '4․ Categories (Կատեգորիաներ)'),
                 _buildNavItem(4, Icons.local_offer_outlined, Icons.local_offer, '5․ Offers (Զեղչեր)'),
                 _buildNavItem(5, Icons.chair_outlined, Icons.chair_rounded, '6․ Resources (Ռեսուրսներ)'),
-                _buildNavItem(6, Icons.phone_android_outlined, Icons.phone_android_rounded, '7․ Phone Requests (Հեռախոսի հայտեր)'),
 
                 const Spacer(),
 
@@ -202,7 +201,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       CategoriesTab(apiClient: widget.apiClient),
                       OffersTab(apiClient: widget.apiClient),
                       SalonResourcesTab(apiClient: widget.apiClient),
-                      PhoneRequestsTab(apiClient: widget.apiClient),
                     ],
                   ),
                 ),

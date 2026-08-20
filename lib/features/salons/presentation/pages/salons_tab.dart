@@ -1358,7 +1358,12 @@ class _SalonsTabState extends State<SalonsTab> {
 
     Future<void> loadBranches(StateSetter setDialogState) async {
       try {
-        final res = await widget.apiClient.dio.get('/admin/salons/${salon.id}/branches');
+        dynamic res;
+        try {
+          res = await widget.apiClient.dio.get('/salons/${salon.id}/branches');
+        } catch (_) {
+          res = await widget.apiClient.dio.get('/admin/salons/${salon.id}/branches');
+        }
         if (res.data is List) {
           setDialogState(() {
             branches = res.data as List;
@@ -1515,7 +1520,11 @@ class _SalonsTabState extends State<SalonsTab> {
                                           icon: const Icon(Icons.delete_outline_rounded, color: AdminTheme.errorColor, size: 18),
                                           onPressed: () async {
                                             try {
-                                              await widget.apiClient.dio.delete('/admin/branches/${bMap['id']}');
+                                              try {
+                                                await widget.apiClient.dio.delete('/branches/${bMap['id']}');
+                                              } catch (_) {
+                                                await widget.apiClient.dio.delete('/admin/branches/${bMap['id']}');
+                                              }
                                               setDialogState(() => isLoadingBranches = true);
                                             } catch (e) {
                                               if (mounted) {
@@ -1669,9 +1678,17 @@ class _SalonsTabState extends State<SalonsTab> {
                               'categories': selectedCategories,
                             };
                             if (isEdit) {
-                              await widget.apiClient.dio.put('/admin/branches/${branch['id']}', data: payload);
+                              try {
+                                await widget.apiClient.dio.put('/branches/${branch['id']}', data: payload);
+                              } catch (_) {
+                                await widget.apiClient.dio.put('/admin/branches/${branch['id']}', data: payload);
+                              }
                             } else {
-                              await widget.apiClient.dio.post('/admin/salons/${salon.id}/branches', data: payload);
+                              try {
+                                await widget.apiClient.dio.post('/salons/${salon.id}/branches', data: payload);
+                              } catch (_) {
+                                await widget.apiClient.dio.post('/admin/salons/${salon.id}/branches', data: payload);
+                              }
                             }
                             if (context.mounted) Navigator.pop(context);
                           } catch (e) {

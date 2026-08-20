@@ -6,9 +6,9 @@ import '../../../categories/presentation/pages/categories_tab.dart';
 import '../../../offers/presentation/pages/offers_tab.dart';
 import '../../../resources/presentation/pages/salon_resources_tab.dart';
 import '../../../salons/presentation/pages/salons_tab.dart';
-import '../../../specialists/presentation/pages/phone_requests_tab.dart';
 import '../../../specialists/presentation/pages/specialists_tab.dart';
 import '../../../users/presentation/pages/users_tab.dart';
+import '../../../services/presentation/pages/services_tab.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   final ApiClient apiClient;
@@ -96,6 +96,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 _buildNavItem(3, Icons.category_outlined, Icons.category, '4․ Categories (Կատեգորիաներ)'),
                 _buildNavItem(4, Icons.local_offer_outlined, Icons.local_offer, '5․ Offers (Զեղչեր)'),
                 _buildNavItem(5, Icons.chair_outlined, Icons.chair_rounded, '6․ Resources (Ռեսուրսներ)'),
+                _buildNavItem(6, Icons.design_services_outlined, Icons.design_services_rounded, '7․ Services (Ծառայություններ)'),
 
                 const Spacer(),
 
@@ -201,6 +202,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       CategoriesTab(apiClient: widget.apiClient),
                       OffersTab(apiClient: widget.apiClient),
                       SalonResourcesTab(apiClient: widget.apiClient),
+                      ServicesTab(apiClient: widget.apiClient),
                     ],
                   ),
                 ),

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 class AdminTheme {
   static const Color darkBg = Color(0xFF0F172A); // Slate 900
+  static const Color bgColor = darkBg;
   static const Color sidebarBg = Color(0xFF1E293B); // Slate 800
   static const Color cardBg = Color(0xFF1E293B);
   static const Color primaryColor = Color(0xFF6366F1); // Primary / Accent color

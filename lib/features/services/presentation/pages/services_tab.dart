@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
 import '../../../../core/utils/error_formatter.dart';
+import '../../../../core/services/translation_service.dart';
 
 class ServicesTab extends StatefulWidget {
   final ApiClient apiClient;
@@ -99,7 +100,9 @@ class _ServicesTabState extends State<ServicesTab> {
 
   Future<void> _showAddEditServiceModal([Map<String, dynamic>? serviceToEdit]) async {
     final isEdit = serviceToEdit != null;
-    final nameCtrl = TextEditingController(text: isEdit ? (serviceToEdit['name'] ?? serviceToEdit['nameHy']) : '');
+    final nameHyCtrl = TextEditingController(text: isEdit ? (serviceToEdit['nameHy'] ?? serviceToEdit['name'] ?? '') : '');
+    final nameEnCtrl = TextEditingController(text: isEdit ? (serviceToEdit['nameEn'] ?? '') : '');
+    final nameRuCtrl = TextEditingController(text: isEdit ? (serviceToEdit['nameRu'] ?? '') : '');
     final priceCtrl = TextEditingController(text: isEdit ? (serviceToEdit['price']?.toString() ?? '0') : '');
     final durationCtrl = TextEditingController(text: isEdit ? (serviceToEdit['durationMinutes']?.toString() ?? '30') : '30');
     final descCtrl = TextEditingController(text: isEdit ? (serviceToEdit['description'] ?? '') : '');
@@ -143,14 +146,42 @@ class _ServicesTabState extends State<ServicesTab> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Service Name
+                      // Service Name HY
                       TextField(
-                        controller: nameCtrl,
+                        controller: nameHyCtrl,
                         style: const TextStyle(color: AdminTheme.textPrimary),
                         decoration: const InputDecoration(
-                          labelText: 'Ծառայության անվանում (պարտադիր)',
+                          labelText: 'Ծառայության անվանում (Հայերեն - պարտադիր)',
                           hintText: 'Օր. Կանացի վարսահարդարում',
                         ),
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Service Name EN & RU Row
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: nameEnCtrl,
+                              style: const TextStyle(color: AdminTheme.textPrimary),
+                              decoration: const InputDecoration(
+                                labelText: 'Name (English)',
+                                hintText: 'Women Hair Styling',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: nameRuCtrl,
+                              style: const TextStyle(color: AdminTheme.textPrimary),
+                              decoration: const InputDecoration(
+                                labelText: 'Название (Русский)',
+                                hintText: 'Женская укладка',
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 14),
 
@@ -283,7 +314,7 @@ class _ServicesTabState extends State<ServicesTab> {
                   onPressed: isSaving
                       ? null
                       : () async {
-                          if (nameCtrl.text.trim().isEmpty) {
+                          if (nameHyCtrl.text.trim().isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Ծառայության անվանումը պարտադիր է'), backgroundColor: AdminTheme.errorColor),
                             );
@@ -292,9 +323,19 @@ class _ServicesTabState extends State<ServicesTab> {
 
                           setModalState(() => isSaving = true);
                           try {
+                            final nameHy = nameHyCtrl.text.trim();
+                            final nameEn = nameEnCtrl.text.trim().isNotEmpty
+                                ? nameEnCtrl.text.trim()
+                                : await TranslationService.translate(nameHy, targetLang: 'en', sourceLang: 'hy');
+                            final nameRu = nameRuCtrl.text.trim().isNotEmpty
+                                ? nameRuCtrl.text.trim()
+                                : await TranslationService.translate(nameHy, targetLang: 'ru', sourceLang: 'hy');
+
                             final payload = {
-                              'name': nameCtrl.text.trim(),
-                              'nameHy': nameCtrl.text.trim(),
+                              'name': nameHy,
+                              'nameHy': nameHy,
+                              'nameEn': nameEn,
+                              'nameRu': nameRu,
                               'price': double.tryParse(priceCtrl.text.trim()) ?? 0.0,
                               'durationMinutes': int.tryParse(durationCtrl.text.trim()) ?? 30,
                               'category': selectedCategory,

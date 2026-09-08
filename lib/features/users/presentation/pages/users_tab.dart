@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
 import '../../../../core/utils/error_formatter.dart';
@@ -253,66 +254,380 @@ class _UsersTabState extends State<UsersTab> {
   }
 
   void _showUserDetailsDialog(UserModel user) {
+    final statusColor = user.isBlocked ? AdminTheme.errorColor : AdminTheme.successColor;
+    final statusText = user.isBlocked ? 'Արգելափակված' : 'Ակտիվ';
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: AdminTheme.accentColor.withValues(alpha: 0.2),
-              child: Text(user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : 'U'),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Text(user.fullName)),
-          ],
-        ),
-        content: SingleChildScrollView(
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 560),
+          decoration: BoxDecoration(
+            color: AdminTheme.cardBg,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AdminTheme.borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _detailRow('ID', user.id),
-              _detailRow('Հեռախոս', user.phone),
-              _detailRow('Էլ․ փոստ', user.email.isNotEmpty ? user.email : '—'),
-              _detailRow('Դեր (Role)', user.role),
-              _detailRow('Կարգավիճակ', user.isBlocked ? 'Արգելափակված (Blocked)' : 'Ակտիվ (Active)'),
-              _detailRow('Օնբորդինգ', user.isOnboardingCompleted ? 'Ավարտված' : 'Չավարտված'),
-              _detailRow('Գրանցման ամսաթիվ', user.createdAt ?? '—'),
+              // Header
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AdminTheme.accentGradientStart.withValues(alpha: 0.2),
+                      AdminTheme.accentGradientEnd.withValues(alpha: 0.08),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  border: const Border(bottom: BorderSide(color: AdminTheme.borderColor)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircleAvatar(
+                          radius: 26,
+                          backgroundColor: AdminTheme.accentColor.withValues(alpha: 0.2),
+                          child: Text(
+                            user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : 'U',
+                            style: const TextStyle(
+                              color: AdminTheme.accentColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.fullName,
+                                style: const TextStyle(
+                                  color: AdminTheme.textPrimary,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                user.email.isNotEmpty ? user.email : user.phone,
+                                style: const TextStyle(color: AdminTheme.textSecondary, fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded, color: AdminTheme.textSecondary, size: 22),
+                          hoverColor: Colors.white.withValues(alpha: 0.1),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Badges
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        // Status Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: statusColor,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                statusText,
+                                style: TextStyle(
+                                  color: statusColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Role Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AdminTheme.accentColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AdminTheme.accentColor.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.shield_outlined, color: AdminTheme.accentColor, size: 14),
+                              const SizedBox(width: 4),
+                              Text(
+                                user.role,
+                                style: const TextStyle(
+                                  color: AdminTheme.accentColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              // Content
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Section 1: Contact
+                      _buildDialogSectionHeader('Կոնտակտային տվյալներ', Icons.contact_phone_outlined),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogTile(Icons.phone_outlined, 'Հեռախոս', user.phone),
+                        _buildDialogTile(Icons.email_outlined, 'Էլ․ փոստ', user.email.isNotEmpty ? user.email : '—'),
+                      ]),
+                      const SizedBox(height: 18),
+
+                      // Section 2: Account
+                      _buildDialogSectionHeader('Հաշվի տվյալներ', Icons.person_outline_rounded),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogTile(Icons.admin_panel_settings_outlined, 'Դեր (Role)', user.role),
+                        _buildDialogTile(
+                          Icons.checklist_rounded,
+                          'Օնբորդինգ',
+                          user.isOnboardingCompleted ? 'Ավարտված' : 'Չավարտված',
+                        ),
+                      ]),
+                      const SizedBox(height: 18),
+
+                      // Section 3: System
+                      _buildDialogSectionHeader('Համակարգային տվյալներ', Icons.info_outline_rounded),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogIdTile(context, 'ID', user.id),
+                        _buildDialogTile(Icons.calendar_today_outlined, 'Գրանցման ամսաթիվ', _formatFormattedDate(user.createdAt)),
+                      ]),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Bottom Actions
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AdminTheme.borderColor)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Փակել'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AdminTheme.accentColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Փակել'),
+      ),
+    );
+  }
+
+  Widget _buildDialogSectionHeader(String title, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AdminTheme.accentColor),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(
+            color: AdminTheme.accentColor,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.3,
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Expanded(child: Divider(color: AdminTheme.borderColor, height: 1)),
+      ],
+    );
+  }
+
+  Widget _buildDialogInfoGroup(List<Widget> children) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AdminTheme.surfaceBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AdminTheme.borderColor),
+      ),
+      child: Column(
+        children: List.generate(children.length, (index) {
+          final isLast = index == children.length - 1;
+          return Column(
+            children: [
+              children[index],
+              if (!isLast) const Divider(height: 1, color: AdminTheme.borderColor, indent: 14, endIndent: 14),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildDialogTile(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AdminTheme.textSecondary),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 130,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AdminTheme.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.isNotEmpty ? value : '—',
+              style: const TextStyle(
+                color: AdminTheme.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _detailRow(String label, String value) {
+  Widget _buildDialogIdTile(BuildContext context, String label, String idValue) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Icon(Icons.fingerprint_rounded, size: 18, color: AdminTheme.textSecondary),
+          const SizedBox(width: 12),
           SizedBox(
             width: 130,
             child: Text(
               label,
-              style: const TextStyle(fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, fontSize: 13),
+              style: const TextStyle(
+                color: AdminTheme.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(color: AdminTheme.textPrimary, fontSize: 13),
+            child: SelectableText(
+              idValue,
+              style: const TextStyle(
+                color: AdminTheme.textPrimary,
+                fontSize: 12,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: 'Պատճենել ID-ն',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: idValue));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('ID-ն պատճենված է clipboard-ում'),
+                    duration: Duration(seconds: 2),
+                    backgroundColor: AdminTheme.accentColor,
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AdminTheme.cardBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AdminTheme.borderColor),
+                ),
+                child: const Icon(Icons.copy_rounded, size: 14, color: AdminTheme.accentColor),
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _formatFormattedDate(String? raw) {
+    if (raw == null || raw.isEmpty || raw == '—') return '—';
+    try {
+      final dt = DateTime.parse(raw).toLocal();
+      final year = dt.year;
+      final month = dt.month.toString().padLeft(2, '0');
+      final day = dt.day.toString().padLeft(2, '0');
+      final hour = dt.hour.toString().padLeft(2, '0');
+      final minute = dt.minute.toString().padLeft(2, '0');
+      return '$day.$month.$year • $hour:$minute';
+    } catch (_) {
+      return raw;
+    }
   }
 
 

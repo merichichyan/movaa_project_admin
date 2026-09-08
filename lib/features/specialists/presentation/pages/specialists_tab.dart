@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/network/api_client.dart';
@@ -1270,76 +1271,417 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   }
 
   void _showSpecialistDetailsDialog(SpecialistModel specialist) {
+    final statusColor = specialist.isBlocked
+        ? AdminTheme.errorColor
+        : (specialist.isActivated ? AdminTheme.successColor : AdminTheme.warningColor);
+    final statusText = specialist.isBlocked
+        ? 'Արգելափակված'
+        : (specialist.isActivated ? 'Ակտիվ' : 'Սպասում');
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: AdminTheme.accentColor.withValues(alpha: 0.2),
-              backgroundImage: _fixImageUrl(specialist.avatarUrl).isNotEmpty ? NetworkImage(_fixImageUrl(specialist.avatarUrl)) : null,
-              child: specialist.avatarUrl == null || specialist.avatarUrl!.isEmpty
-                  ? Text(specialist.name.isNotEmpty ? specialist.name[0].toUpperCase() : 'S', style: const TextStyle(color: AdminTheme.accentColor, fontWeight: FontWeight.bold))
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Text(specialist.name)),
-          ],
-        ),
-        content: SingleChildScrollView(
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 580),
+          decoration: BoxDecoration(
+            color: AdminTheme.cardBg,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AdminTheme.borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _detailRow('ID', specialist.id),
-              _detailRow('Անուն Ազգանուն', specialist.name),
-              _detailRow('Պաշտոն / Job Title', specialist.jobTitle ?? '—'),
-              _detailRow('Մասնագիտություն', specialist.category),
-              _detailRow('Հեռախոս', ([specialist.phone, ...specialist.additionalPhones]).where((p) => p.trim().isNotEmpty).join(', ')),
-              _detailRow('Էլ․ փոստ', specialist.email ?? '—'),
-              _detailRow('Կցված Սրահը', specialist.salonName ?? 'Անկախ մասնագետ'),
-              _detailRow('Աշխատանքային փորձ', '${specialist.experienceYears} տարի'),
-              _detailRow('Աշխատանքային ժամեր', specialist.workingHours ?? '—'),
-              _detailRow('Տոկոսադրույք', '${specialist.commissionRate}%'),
-              _detailRow('Նկարագրություն / Bio', specialist.bio ?? '—'),
-              _detailRow('Վարկանիշ', '${specialist.rating} (${specialist.reviewCount} կարծիք)'),
-              _detailRow('Կարգավիճակ', specialist.isBlocked ? 'Արգելափակված (Թաքցված)' : specialist.isActivated ? 'Ակտիվ (Երևում է)' : 'Սպասում (Չակտիվացված)'),
-              _detailRow('Ստեղծման ամսաթիվ', specialist.createdAt ?? '—'),
+              // Header
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AdminTheme.accentGradientStart.withValues(alpha: 0.2),
+                      AdminTheme.accentGradientEnd.withValues(alpha: 0.08),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  border: const Border(bottom: BorderSide(color: AdminTheme.borderColor)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircleAvatar(
+                          radius: 27,
+                          backgroundColor: AdminTheme.accentColor.withValues(alpha: 0.2),
+                          backgroundImage: _fixImageUrl(specialist.avatarUrl).isNotEmpty
+                              ? NetworkImage(_fixImageUrl(specialist.avatarUrl))
+                              : null,
+                          child: specialist.avatarUrl == null || specialist.avatarUrl!.isEmpty
+                              ? Text(
+                                  specialist.name.isNotEmpty ? specialist.name[0].toUpperCase() : 'S',
+                                  style: const TextStyle(
+                                    color: AdminTheme.accentColor,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 20,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                specialist.name,
+                                style: const TextStyle(
+                                  color: AdminTheme.textPrimary,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                specialist.jobTitle ?? specialist.category,
+                                style: const TextStyle(color: AdminTheme.textSecondary, fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded, color: AdminTheme.textSecondary, size: 22),
+                          hoverColor: Colors.white.withValues(alpha: 0.1),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Badges
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        // Status Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: statusColor,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                statusText,
+                                style: TextStyle(
+                                  color: statusColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Rating Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${specialist.rating} (${specialist.reviewCount} կարծիք)',
+                                style: const TextStyle(
+                                  color: Colors.amber,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              // Content
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Section 1: Contact
+                      _buildDialogSectionHeader('Կոնտակտային տվյալներ', Icons.contact_phone_outlined),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogTile(
+                          Icons.phone_outlined,
+                          'Հեռախոս',
+                          ([specialist.phone, ...specialist.additionalPhones]).where((p) => p.trim().isNotEmpty).join(', '),
+                        ),
+                        _buildDialogTile(Icons.email_outlined, 'Էլ․ փոստ', specialist.email ?? '—'),
+                        _buildDialogTile(Icons.storefront_outlined, 'Կցված Սրահը', specialist.salonName ?? 'Անկախ մասնագետ'),
+                      ]),
+                      const SizedBox(height: 18),
+
+                      // Section 2: Professional
+                      _buildDialogSectionHeader('Մասնագիտական տվյալներ', Icons.work_outline_rounded),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogTile(Icons.badge_outlined, 'Պաշտոն', specialist.jobTitle ?? '—'),
+                        _buildDialogTile(Icons.category_outlined, 'Մասնագիտություն', specialist.category),
+                        _buildDialogTile(Icons.history_edu_outlined, 'Աշխատանքային փորձ', '${specialist.experienceYears} տարի'),
+                        _buildDialogTile(Icons.access_time_rounded, 'Աշխատանքային ժամեր', specialist.workingHours ?? '—'),
+                        _buildDialogTile(Icons.percent_rounded, 'Տոկոսադրույք', '${specialist.commissionRate}%'),
+                      ]),
+                      const SizedBox(height: 18),
+
+                      // Section 3: Bio
+                      if (specialist.bio != null && specialist.bio!.trim().isNotEmpty) ...[
+                        _buildDialogSectionHeader('Նկարագրություն / Bio', Icons.notes_rounded),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AdminTheme.surfaceBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AdminTheme.borderColor),
+                          ),
+                          child: Text(
+                            specialist.bio!,
+                            style: const TextStyle(
+                              color: AdminTheme.textPrimary,
+                              fontSize: 13,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+
+                      // Section 4: System
+                      _buildDialogSectionHeader('Համակարգային տվյալներ', Icons.info_outline_rounded),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogIdTile(context, 'ID', specialist.id),
+                        _buildDialogTile(Icons.calendar_today_outlined, 'Ստեղծման ամսաթիվ', _formatFormattedDate(specialist.createdAt)),
+                      ]),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Bottom Actions
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AdminTheme.borderColor)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Փակել'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AdminTheme.accentColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Փակել'),
+      ),
+    );
+  }
+
+  Widget _buildDialogSectionHeader(String title, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AdminTheme.accentColor),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(
+            color: AdminTheme.accentColor,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.3,
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Expanded(child: Divider(color: AdminTheme.borderColor, height: 1)),
+      ],
+    );
+  }
+
+  Widget _buildDialogInfoGroup(List<Widget> children) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AdminTheme.surfaceBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AdminTheme.borderColor),
+      ),
+      child: Column(
+        children: List.generate(children.length, (index) {
+          final isLast = index == children.length - 1;
+          return Column(
+            children: [
+              children[index],
+              if (!isLast) const Divider(height: 1, color: AdminTheme.borderColor, indent: 14, endIndent: 14),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildDialogTile(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AdminTheme.textSecondary),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 130,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AdminTheme.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.isNotEmpty ? value : '—',
+              style: const TextStyle(
+                color: AdminTheme.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _detailRow(String label, String value) {
+  Widget _buildDialogIdTile(BuildContext context, String label, String idValue) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Icon(Icons.fingerprint_rounded, size: 18, color: AdminTheme.textSecondary),
+          const SizedBox(width: 12),
           SizedBox(
-            width: 140,
+            width: 130,
             child: Text(
               label,
-              style: const TextStyle(fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, fontSize: 13),
+              style: const TextStyle(
+                color: AdminTheme.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(color: AdminTheme.textPrimary, fontSize: 13),
+            child: SelectableText(
+              idValue,
+              style: const TextStyle(
+                color: AdminTheme.textPrimary,
+                fontSize: 12,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: 'Պատճենել ID-ն',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: idValue));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('ID-ն պատճենված է clipboard-ում'),
+                    duration: Duration(seconds: 2),
+                    backgroundColor: AdminTheme.accentColor,
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AdminTheme.cardBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AdminTheme.borderColor),
+                ),
+                child: const Icon(Icons.copy_rounded, size: 14, color: AdminTheme.accentColor),
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _formatFormattedDate(String? raw) {
+    if (raw == null || raw.isEmpty || raw == '—') return '—';
+    try {
+      final dt = DateTime.parse(raw).toLocal();
+      final year = dt.year;
+      final month = dt.month.toString().padLeft(2, '0');
+      final day = dt.day.toString().padLeft(2, '0');
+      final hour = dt.hour.toString().padLeft(2, '0');
+      final minute = dt.minute.toString().padLeft(2, '0');
+      return '$day.$month.$year • $hour:$minute';
+    } catch (_) {
+      return raw;
+    }
   }
 
   List<SpecialistModel> get _filteredSpecialists {

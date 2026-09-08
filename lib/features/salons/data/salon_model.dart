@@ -16,6 +16,7 @@ class SalonModel {
   final double rating;
   final int reviewCount;
   final bool isBlocked;
+  final bool isActivated;
   final String? createdAt;
   final String? updatedAt;
 
@@ -35,6 +36,7 @@ class SalonModel {
     required this.rating,
     required this.reviewCount,
     required this.isBlocked,
+    this.isActivated = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -65,7 +67,8 @@ class SalonModel {
       taxId: json['taxId']?.toString(),
       rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
       reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
-      isBlocked: json['isBlocked'] == true,
+      isBlocked: json['isBlocked'] == true || json['IsBlocked'] == true,
+      isActivated: json['isActivated'] == true || json['IsActivated'] == true,
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),
     );

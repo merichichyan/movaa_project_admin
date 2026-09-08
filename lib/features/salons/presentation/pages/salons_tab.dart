@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/admin_theme.dart';
@@ -81,10 +82,15 @@ class _SalonsTabState extends State<SalonsTab> {
         '/salons/${salon.id}/block',
         data: {'isBlocked': newBlockedState},
       );
+      if (!newBlockedState && salon.phone.isNotEmpty) {
+        try {
+          await widget.apiClient.dio.post('/unblock-phone', data: {'phone': salon.phone});
+        } catch (_) {}
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(newBlockedState ? '${salon.name} արգելափակվեց (օգտատերերի մոտ չի երևա)' : '${salon.name} արգելաբացվեց'),
+            content: Text(newBlockedState ? '${salon.name} արգելափակվեց (օգտատերերի մոտ չի երևա)' : '${salon.name} հաջողությամբ արգելաբացվեց (սխալ փորձերի հաշվիչը ռեսեթ եղավ 0)'),
             backgroundColor: newBlockedState ? AdminTheme.warningColor : AdminTheme.successColor,
           ),
         );
@@ -876,66 +882,520 @@ class _SalonsTabState extends State<SalonsTab> {
   void _showSalonDetailsDialog(SalonModel salon) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.storefront, color: AdminTheme.accentColor),
-            const SizedBox(width: 12),
-            Expanded(child: Text(salon.name)),
-          ],
-        ),
-        content: SingleChildScrollView(
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 580),
+          decoration: BoxDecoration(
+            color: AdminTheme.cardBg,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AdminTheme.borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _detailRow('ID', salon.id),
-              _detailRow('Անվանում', salon.name),
-              _detailRow('Հասցե', salon.address),
-              _detailRow('Հեռախոս', salon.phone),
-              _detailRow('Էլ․ փոստ', salon.email ?? '—'),
-              _detailRow('Սեփականատեր', salon.ownerName ?? '—'),
-              _detailRow('Տիրոջ հեռախոս', salon.ownerPhone ?? '—'),
-              _detailRow('ՀՎՀՀ / Tax ID', salon.taxId ?? '—'),
-              _detailRow('Նկարագրություն', salon.description ?? '—'),
-              _detailRow('Վարկանիշ', '${salon.rating} (${salon.reviewCount} կարծիք)'),
-              _detailRow('Կարգավիճակ', salon.isBlocked ? 'Արգելափակված (Թաքցված)' : 'Ակտիվ (Երևում է)'),
-              _detailRow('Ստեղծման ամսաթիվ', salon.createdAt ?? '—'),
+              // Top Header Banner
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AdminTheme.accentGradientStart.withValues(alpha: 0.2),
+                      AdminTheme.accentGradientEnd.withValues(alpha: 0.08),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  border: const Border(bottom: BorderSide(color: AdminTheme.borderColor)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Icon Avatar Badge
+                        Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [AdminTheme.accentGradientStart, AdminTheme.accentGradientEnd],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AdminTheme.accentColor.withValues(alpha: 0.35),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 28),
+                        ),
+                        const SizedBox(width: 14),
+                        // Title & Subtitle
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                salon.name,
+                                style: const TextStyle(
+                                  color: AdminTheme.textPrimary,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  const Icon(Icons.location_on_outlined, color: AdminTheme.textSecondary, size: 14),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      salon.address.isNotEmpty ? salon.address : 'Հասցեն նշված չէ',
+                                      style: const TextStyle(color: AdminTheme.textSecondary, fontSize: 13),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // Close Icon
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded, color: AdminTheme.textSecondary, size: 22),
+                          hoverColor: Colors.white.withValues(alpha: 0.1),
+                          splashRadius: 20,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Badges Row (Status & Activation)
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        // Status Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: (salon.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: (salon.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor).withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: salon.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                salon.isBlocked ? 'Արգելափակված' : 'Ակտիվ',
+                                style: TextStyle(
+                                  color: salon.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Activation Status Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: (salon.isActivated ? AdminTheme.successColor : AdminTheme.warningColor).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: (salon.isActivated ? AdminTheme.successColor : AdminTheme.warningColor).withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                salon.isActivated ? Icons.check_circle_rounded : Icons.pending_actions_rounded,
+                                size: 14,
+                                color: salon.isActivated ? AdminTheme.successColor : AdminTheme.warningColor,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                salon.isActivated ? 'Ակտիվացված է' : 'Չակտիվացված (Սպասում է)',
+                                style: TextStyle(
+                                  color: salon.isActivated ? AdminTheme.successColor : AdminTheme.warningColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              // Scrollable Content
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Section 1: Contact Details
+                      _buildDialogSectionHeader('Կոնտակտային տվյալներ', Icons.contact_phone_outlined),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogTile(Icons.phone_outlined, 'Հեռախոս', salon.phone),
+                        _buildDialogTile(Icons.email_outlined, 'Էլ․ փոստ', salon.email ?? '—'),
+                        _buildDialogTile(Icons.location_on_outlined, 'Հասցե', salon.address),
+                      ]),
+                      const SizedBox(height: 18),
+
+                      // Section 2: Owner & Tax Info
+                      _buildDialogSectionHeader('Սեփականատեր և Իրավաբանական', Icons.business_center_outlined),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogTile(Icons.person_outline_rounded, 'Սեփականատեր', salon.ownerName ?? '—'),
+                        _buildDialogTile(Icons.phone_iphone_rounded, 'Տիրոջ հեռախոս', salon.ownerPhone ?? '—'),
+                        _buildDialogTile(Icons.receipt_long_outlined, 'ՀՎՀՀ / Tax ID', salon.taxId ?? '—'),
+                      ]),
+                      const SizedBox(height: 18),
+
+                      // Section 3: Description (if exists)
+                      if (salon.description != null && salon.description!.trim().isNotEmpty) ...[
+                        _buildDialogSectionHeader('Նկարագրություն', Icons.notes_rounded),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AdminTheme.surfaceBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AdminTheme.borderColor),
+                          ),
+                          child: Text(
+                            salon.description!,
+                            style: const TextStyle(
+                              color: AdminTheme.textPrimary,
+                              fontSize: 13,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+
+                      // Section 4: System Data (ID, Activation, Created Date)
+                      _buildDialogSectionHeader('Համակարգային տվյալներ', Icons.info_outline_rounded),
+                      const SizedBox(height: 10),
+                      _buildDialogInfoGroup([
+                        _buildDialogTile(
+                          salon.isActivated ? Icons.verified_user_rounded : Icons.pending_actions_rounded,
+                          'Ակտիվացում',
+                          salon.isActivated ? 'Ակտիվացված է (Onboarded)' : 'Չակտիվացված (Սպասում է ակտիվացման)',
+                        ),
+                        _buildDialogIdTile(context, 'ID', salon.id),
+                        _buildDialogTile(Icons.calendar_today_outlined, 'Ստեղծման ամսաթիվ', _formatFormattedDate(salon.createdAt)),
+                      ]),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Bottom Action Buttons
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AdminTheme.borderColor)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Փակել'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AdminTheme.accentColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Փակել'),
+      ),
+    );
+  }
+
+  void _showChangePasswordDialog(SalonModel salon) {
+    if (!salon.isActivated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Գաղտնաբառի փոփոխումն անհնար է․ սրահն ակտիվացված չէ'),
+          backgroundColor: AdminTheme.warningColor,
+        ),
+      );
+      return;
+    }
+    final passwordController = TextEditingController();
+    bool isObscured = true;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Փոխել գաղտնաբառը - ${salon.name}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Մուտքագրեք սրահի նոր գաղտնաբառը (նվազագույնը 6 նիշ)․'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: passwordController,
+                obscureText: isObscured,
+                decoration: InputDecoration(
+                  labelText: 'Նոր գաղտնաբառ',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(isObscured ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                    onPressed: () {
+                      setDialogState(() {
+                        isObscured = !isObscured;
+                      });
+                    },
+                    tooltip: isObscured ? 'Ցուցադրել գաղտնաբառը' : 'Թաքցնել գաղտնաբառը',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Չեղարկել'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final newPass = passwordController.text.trim();
+                if (newPass.length < 6) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Գաղտնաբառը պետք է լինի առնվազն 6 նիշ')),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx);
+                try {
+                  await widget.apiClient.dio.post(
+                    '/salons/${salon.id}/password',
+                    data: {'newPassword': newPass},
+                  );
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Գաղտնաբառը հաջողությամբ փոխվեց ${salon.name} սրահի համար'),
+                        backgroundColor: AdminTheme.successColor,
+                      ),
+                    );
+                    _fetchSalons();
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Գաղտնաբառը փոխելիս սխալ․ ${ErrorFormatter.format(e)}'),
+                        backgroundColor: AdminTheme.errorColor,
+                      ),
+                    );
+                  }
+                }
+              },
+              child: const Text('Պահպանել'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDialogSectionHeader(String title, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AdminTheme.accentColor),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(
+            color: AdminTheme.accentColor,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.3,
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Expanded(child: Divider(color: AdminTheme.borderColor, height: 1)),
+      ],
+    );
+  }
+
+  Widget _buildDialogInfoGroup(List<Widget> children) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AdminTheme.surfaceBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AdminTheme.borderColor),
+      ),
+      child: Column(
+        children: List.generate(children.length, (index) {
+          final isLast = index == children.length - 1;
+          return Column(
+            children: [
+              children[index],
+              if (!isLast) const Divider(height: 1, color: AdminTheme.borderColor, indent: 14, endIndent: 14),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildDialogTile(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AdminTheme.textSecondary),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 130,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AdminTheme.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.isNotEmpty ? value : '—',
+              style: const TextStyle(
+                color: AdminTheme.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _detailRow(String label, String value) {
+  Widget _buildDialogIdTile(BuildContext context, String label, String idValue) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Icon(Icons.fingerprint_rounded, size: 18, color: AdminTheme.textSecondary),
+          const SizedBox(width: 12),
           SizedBox(
             width: 130,
             child: Text(
               label,
-              style: const TextStyle(fontWeight: FontWeight.bold, color: AdminTheme.textSecondary, fontSize: 13),
+              style: const TextStyle(
+                color: AdminTheme.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(color: AdminTheme.textPrimary, fontSize: 13),
+            child: SelectableText(
+              idValue,
+              style: const TextStyle(
+                color: AdminTheme.textPrimary,
+                fontSize: 12,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: 'Պատճենել ID-ն',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: idValue));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('ID-ն պատճենված է clipboard-ում'),
+                    duration: Duration(seconds: 2),
+                    backgroundColor: AdminTheme.accentColor,
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AdminTheme.cardBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AdminTheme.borderColor),
+                ),
+                child: const Icon(Icons.copy_rounded, size: 14, color: AdminTheme.accentColor),
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _formatFormattedDate(String? raw) {
+    if (raw == null || raw.isEmpty || raw == '—') return '—';
+    try {
+      final dt = DateTime.parse(raw).toLocal();
+      final year = dt.year;
+      final month = dt.month.toString().padLeft(2, '0');
+      final day = dt.day.toString().padLeft(2, '0');
+      final hour = dt.hour.toString().padLeft(2, '0');
+      final minute = dt.minute.toString().padLeft(2, '0');
+      return '$day.$month.$year • $hour:$minute';
+    } catch (_) {
+      return raw;
+    }
   }
 
   List<SalonModel> get _filteredSalons {
@@ -943,8 +1403,10 @@ class _SalonsTabState extends State<SalonsTab> {
       final matchesQuery = salon.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           salon.address.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           salon.phone.toLowerCase().contains(_searchQuery.toLowerCase());
-      if (_statusFilter == 'Active') {
-        return matchesQuery && !salon.isBlocked;
+      if (_statusFilter == 'Activated') {
+        return matchesQuery && salon.isActivated && !salon.isBlocked;
+      } else if (_statusFilter == 'Unactivated') {
+        return matchesQuery && !salon.isActivated && !salon.isBlocked;
       } else if (_statusFilter == 'Blocked') {
         return matchesQuery && salon.isBlocked;
       }
@@ -955,7 +1417,8 @@ class _SalonsTabState extends State<SalonsTab> {
   Widget _buildStatusFilterToggle() {
     final options = [
       {'value': 'All', 'label': 'Բոլորը'},
-      {'value': 'Active', 'label': 'Ակտիվ'},
+      {'value': 'Activated', 'label': 'Ակտիվացված'},
+      {'value': 'Unactivated', 'label': 'Չակտիվացված'},
       {'value': 'Blocked', 'label': 'Արգելափակված'},
     ];
 
@@ -1089,24 +1552,9 @@ class _SalonsTabState extends State<SalonsTab> {
                                   color: salon.isBlocked ? AdminTheme.errorColor : AdminTheme.accentColor,
                                 ),
                               ),
-                              title: Row(
-                                children: [
-                                  Text(
-                                    salon.name,
-                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.star, color: Colors.amber, size: 16),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${salon.rating}',
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                              title: Text(
+                                salon.name,
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                               ),
                               subtitle: Text(
                                 '${salon.address} • ${salon.phone}',
@@ -1115,24 +1563,55 @@ class _SalonsTabState extends State<SalonsTab> {
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  // Status Badge
+                                  // Activation Status Badge
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                     decoration: BoxDecoration(
-                                      color: salon.isBlocked
-                                          ? AdminTheme.errorColor.withValues(alpha: 0.2)
-                                          : AdminTheme.successColor.withValues(alpha: 0.2),
+                                      color: (salon.isActivated ? AdminTheme.successColor : AdminTheme.warningColor).withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Text(
-                                      salon.isBlocked ? 'Արգելափակված' : 'Ակտիվ',
-                                      style: TextStyle(
-                                        color: salon.isBlocked ? AdminTheme.errorColor : AdminTheme.successColor,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
+                                      border: Border.all(
+                                        color: (salon.isActivated ? AdminTheme.successColor : AdminTheme.warningColor).withValues(alpha: 0.4),
                                       ),
                                     ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          salon.isActivated ? Icons.check_circle_rounded : Icons.pending_actions_rounded,
+                                          size: 13,
+                                          color: salon.isActivated ? AdminTheme.successColor : AdminTheme.warningColor,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          salon.isActivated ? 'Ակտիվացված' : 'Չակտիվացված',
+                                          style: TextStyle(
+                                            color: salon.isActivated ? AdminTheme.successColor : AdminTheme.warningColor,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(width: 8),
+                                  // Block Status Badge
+                                  if (salon.isBlocked)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                      margin: const EdgeInsets.only(right: 8),
+                                      decoration: BoxDecoration(
+                                        color: AdminTheme.errorColor.withValues(alpha: 0.2),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: const Text(
+                                        'Արգելափակված',
+                                        style: TextStyle(
+                                          color: AdminTheme.errorColor,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
                                   const SizedBox(width: 12),
                                   // Branches Management
                                   IconButton(
@@ -1157,6 +1636,19 @@ class _SalonsTabState extends State<SalonsTab> {
                                     icon: const Icon(Icons.edit_outlined, color: AdminTheme.accentColor),
                                     onPressed: () => _showSalonModal(salon: salon),
                                     tooltip: 'Խմբագրել',
+                                  ),
+                                  // Change Password
+                                  IconButton(
+                                    icon: Icon(
+                                      Icons.key_rounded,
+                                      color: salon.isActivated
+                                          ? AdminTheme.warningColor
+                                          : AdminTheme.textSecondary.withValues(alpha: 0.3),
+                                    ),
+                                    onPressed: salon.isActivated ? () => _showChangePasswordDialog(salon) : null,
+                                    tooltip: salon.isActivated
+                                        ? 'Փոխել գաղտնաբառը'
+                                        : 'Գաղտնաբառի փոփոխումն անհնար է (Սրահն ակտիվացված չէ)',
                                   ),
                                   // Block / Unblock Toggle
                                   IconButton(

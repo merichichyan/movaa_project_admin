@@ -61,7 +61,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   Future<void> _fetchSpecialists() async {
     setState(() => _isLoading = true);
     try {
-      final response = await widget.apiClient.dio.get('/specialists');
+      final response = await widget.apiClient.dio.get('/specialists', queryParameters: {'activeOnly': false});
       final list = (response.data as List).map((e) => SpecialistModel.fromJson(e as Map<String, dynamic>)).toList();
       setState(() {
         _specialists = list;

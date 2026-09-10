@@ -121,6 +121,15 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   }
 
   void _showChangePasswordDialog(SpecialistModel specialist) {
+    if (!specialist.isActivated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Գաղտնաբառի փոփոխումն անհնար է․ մասնագետն ակտիվացված չէ'),
+          backgroundColor: AdminTheme.warningColor,
+        ),
+      );
+      return;
+    }
     final passwordController = TextEditingController();
     bool isObscured = true;
     showDialog(
@@ -282,7 +291,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     final emailController = TextEditingController(text: specialist?.email ?? '');
     final experienceYearsController = TextEditingController(text: specialist != null ? '${specialist.experienceYears}' : '3');
     final workingHoursController = TextEditingController(text: specialist?.workingHours ?? '10:00 - 19:00 (Երկ-Ուրբ)');
-    final commissionRateController = TextEditingController(text: specialist != null ? '${specialist.commissionRate}' : '50');
 
     final existingName = specialist?.salonName ?? '';
     final existingId = specialist?.salonId;
@@ -642,7 +650,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                       controller: phoneController,
                                       keyboardType: TextInputType.phone,
                                       decoration: InputDecoration(
-                                        labelText: 'Հիմնական հեռախոսահամար *',
+                                        labelText: 'Հիմնական հեռախոսահամար',
                                         hintText: '+374 99 123456',
                                         prefixIcon: const Icon(Icons.phone_outlined),
                                         suffixIcon: IconButton(
@@ -656,7 +664,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 10),
+                                    const SizedBox(height: 14),
                                     for (int i = 0; i < additionalPhoneControllers.length; i++) ...[
                                       Row(
                                         children: [
@@ -718,16 +726,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                         labelText: 'Փորձառություն (տարիներ)',
                                         hintText: '3',
                                         prefixIcon: Icon(Icons.history_edu_outlined),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    TextField(
-                                      controller: commissionRateController,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Միջնորդավճար / Commission (%)',
-                                        hintText: '50',
-                                        prefixIcon: Icon(Icons.percent_outlined),
                                       ),
                                     ),
                                   ],
@@ -1127,10 +1125,10 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                             ? jobTitleEnController.text.trim()
                                             : jobTitleRuController.text.trim());
 
-                                    if (primaryName.isEmpty || phoneController.text.trim().isEmpty) {
+                                    if (primaryName.isEmpty) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
-                                          content: Text('Խնդրում ենք լրացնել պարտադիր դաշտերը (Անուն, Հեռախոս)'),
+                                          content: Text('Խնդրում ենք լրացնել պարտադիր դաշտը (Անուն)'),
                                           backgroundColor: AdminTheme.warningColor,
                                         ),
                                       );
@@ -1199,7 +1197,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                       'bioRu': bioRuController.text.trim().isNotEmpty ? bioRuController.text.trim() : null,
                                       'experienceYears': int.tryParse(experienceYearsController.text.trim()) ?? 0,
                                       'workingHours': combinedWorkingHours.isNotEmpty ? combinedWorkingHours : (workingHoursController.text.trim().isNotEmpty ? workingHoursController.text.trim() : null),
-                                      'commissionRate': double.tryParse(commissionRateController.text.trim()) ?? 0.0,
                                     };
 
                                     try {
@@ -1276,7 +1273,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         : (specialist.isActivated ? AdminTheme.successColor : AdminTheme.warningColor);
     final statusText = specialist.isBlocked
         ? 'Արգելափակված'
-        : (specialist.isActivated ? 'Ակտիվ' : 'Սպասում');
+        : (specialist.isActivated ? 'Ակտիվացված' : 'Չակտիվացված');
 
     showDialog(
       context: context,
@@ -1404,30 +1401,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                             ],
                           ),
                         ),
-                        // Rating Badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${specialist.rating} (${specialist.reviewCount} կարծիք)',
-                                style: const TextStyle(
-                                  color: Colors.amber,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ],
                     ),
                   ],
@@ -1463,7 +1436,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                         _buildDialogTile(Icons.category_outlined, 'Մասնագիտություն', specialist.category),
                         _buildDialogTile(Icons.history_edu_outlined, 'Աշխատանքային փորձ', '${specialist.experienceYears} տարի'),
                         _buildDialogTile(Icons.access_time_rounded, 'Աշխատանքային ժամեր', specialist.workingHours ?? '—'),
-                        _buildDialogTile(Icons.percent_rounded, 'Տոկոսադրույք', '${specialist.commissionRate}%'),
                       ]),
                       const SizedBox(height: 18),
 
@@ -1690,8 +1662,10 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
           sp.category.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           sp.phone.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           (sp.salonName != null && sp.salonName!.toLowerCase().contains(_searchQuery.toLowerCase()));
-      if (_statusFilter == 'Active') {
-        return matchesQuery && !sp.isBlocked;
+      if (_statusFilter == 'Activated') {
+        return matchesQuery && sp.isActivated && !sp.isBlocked;
+      } else if (_statusFilter == 'Unactivated') {
+        return matchesQuery && !sp.isActivated && !sp.isBlocked;
       } else if (_statusFilter == 'Blocked') {
         return matchesQuery && sp.isBlocked;
       }
@@ -1702,7 +1676,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
   Widget _buildStatusFilterToggle() {
     final options = [
       {'value': 'All', 'label': 'Բոլորը'},
-      {'value': 'Active', 'label': 'Ակտիվ'},
+      {'value': 'Activated', 'label': 'Ակտիվացված'},
+      {'value': 'Unactivated', 'label': 'Չակտիվացված'},
       {'value': 'Blocked', 'label': 'Արգելափակված'},
     ];
 
@@ -2043,18 +2018,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                           ),
                                         ),
                                       ],
-                                      const SizedBox(width: 8),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.star, color: Colors.amber, size: 16),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '${sp.rating}',
-                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                                          ),
-                                        ],
-                                      ),
                                     ],
                                   ),
                                   subtitle: Text(
@@ -2072,12 +2035,12 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                           color: sp.isBlocked
                                               ? AdminTheme.errorColor.withValues(alpha: 0.2)
                                               : sp.isActivated
-                                                  ? AdminTheme.successColor.withValues(alpha: 0.2)
+                                          ? AdminTheme.successColor.withValues(alpha: 0.2)
                                                   : AdminTheme.warningColor.withValues(alpha: 0.2),
                                           borderRadius: BorderRadius.circular(20),
                                         ),
                                         child: Text(
-                                          sp.isBlocked ? 'Արգելափակված' : sp.isActivated ? 'Ակտիվ' : 'Սպասում',
+                                          sp.isBlocked ? 'Արգելափակված' : sp.isActivated ? 'Ակտիվացված' : 'Չակտիվացված',
                                           style: TextStyle(
                                             color: sp.isBlocked
                                                 ? AdminTheme.errorColor
@@ -2124,9 +2087,13 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                                       ),
                                       // Change Password Button
                                       IconButton(
-                                        icon: const Icon(Icons.key_outlined, color: AdminTheme.warningColor, size: 18),
-                                        onPressed: () => _showChangePasswordDialog(sp),
-                                        tooltip: 'Փոխել գաղտնաբառը',
+                                        icon: Icon(
+                                          Icons.key_outlined,
+                                          color: sp.isActivated ? AdminTheme.warningColor : AdminTheme.textSecondary.withValues(alpha: 0.3),
+                                          size: 18,
+                                        ),
+                                        onPressed: sp.isActivated ? () => _showChangePasswordDialog(sp) : null,
+                                        tooltip: sp.isActivated ? 'Փոխել գաղտնաբառը' : 'Հաշիվը դեռ ակտիվացված չէ',
                                         constraints: const BoxConstraints(),
                                         padding: const EdgeInsets.all(6),
                                       ),
@@ -2208,7 +2175,6 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         'bio': sp.bio,
         'experienceYears': sp.experienceYears,
         'workingHours': sp.workingHours,
-        'commissionRate': sp.commissionRate,
         'servicesJson': jsonEncode(servicesList),
         'workplacesJson': sp.workplacesJson,
       };

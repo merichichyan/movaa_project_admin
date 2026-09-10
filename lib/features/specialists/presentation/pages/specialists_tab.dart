@@ -2193,7 +2193,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
     final priceCtrl = TextEditingController(text: service?['price'] ?? '');
     final durationCtrl = TextEditingController(text: service?['duration'] ?? '');
 
-    void autoTranslateServices(StateSetter dialogSetState) {
+    void autoTranslateServices(StateSetter dialogSetState, {bool force = false}) {
       final hy = titleHyCtrl.text.trim();
       final en = titleEnCtrl.text.trim();
       final ru = titleRuCtrl.text.trim();
@@ -2210,10 +2210,12 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
         'մաքրում': {'en': 'Cleansing', 'ru': 'Чистка'},
         'վարսահարդարում': {'en': 'Haircut & Styling', 'ru': 'Стрижка и укладка'},
         'մատնահարդարում': {'en': 'Manicure', 'ru': 'Маникюр'},
+        'ոտնահարդարում': {'en': 'Pedicure', 'ru': 'Педикюр'},
         'պեդիկյուր': {'en': 'Pedicure', 'ru': 'Педикюр'},
         'մազերի ներկում': {'en': 'Hair Coloring', 'ru': 'Окрашивание волос'},
         'դիմահարդարում': {'en': 'Makeup', 'ru': 'Макияж'},
         'մասաժ': {'en': 'Massage', 'ru': 'Массаж'},
+        'մերսում': {'en': 'Massage', 'ru': 'Массаж'},
         'եղունգների աճեցում': {'en': 'Nail Extension', 'ru': 'Наращивание ногтей'},
         'մազահեռացում': {'en': 'Depilation', 'ru': 'Депиляция'},
         'լազերային էպիլյացիա': {'en': 'Laser Hair Removal', 'ru': 'Лазерная эпиляция'},
@@ -2241,8 +2243,8 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
 
       dialogSetState(() {
         if (titleHyCtrl.text.isEmpty) titleHyCtrl.text = sourceText;
-        titleEnCtrl.text = autoEn;
-        titleRuCtrl.text = autoRu;
+        if (titleEnCtrl.text.trim().isEmpty || force) titleEnCtrl.text = autoEn;
+        if (titleRuCtrl.text.trim().isEmpty || force) titleRuCtrl.text = autoRu;
       });
     }
 
@@ -2262,7 +2264,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
                   ),
                 ),
                 OutlinedButton.icon(
-                  onPressed: () => autoTranslateServices(dialogSetState),
+                  onPressed: () => autoTranslateServices(dialogSetState, force: true),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AdminTheme.accentColor),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2314,7 +2316,7 @@ class _SpecialistsTabState extends State<SpecialistsTab> {
               ),
               ElevatedButton(
                 onPressed: () {
-                  autoTranslateServices(dialogSetState);
+                  autoTranslateServices(dialogSetState, force: false);
 
                   final hy = titleHyCtrl.text.trim();
                   final en = titleEnCtrl.text.trim();

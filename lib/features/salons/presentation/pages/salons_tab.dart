@@ -115,14 +115,14 @@ class _SalonsTabState extends State<SalonsTab> {
     final isEditing = salon != null;
     
     // 1. Trilingual Name Controllers
-    final nameHyController = TextEditingController(text: salon?.name ?? '');
-    final nameEnController = TextEditingController();
-    final nameRuController = TextEditingController();
+    final nameHyController = TextEditingController(text: salon?.nameHy ?? salon?.name ?? '');
+    final nameEnController = TextEditingController(text: salon?.nameEn ?? '');
+    final nameRuController = TextEditingController(text: salon?.nameRu ?? '');
 
     // 2. Trilingual Address Controllers
-    final addressHyController = TextEditingController(text: salon?.address ?? '');
-    final addressEnController = TextEditingController();
-    final addressRuController = TextEditingController();
+    final addressHyController = TextEditingController(text: salon?.addressHy ?? salon?.address ?? '');
+    final addressEnController = TextEditingController(text: salon?.addressEn ?? '');
+    final addressRuController = TextEditingController(text: salon?.addressRu ?? '');
 
     // 3. Trilingual Owner Name Controllers
     final ownerNameHyController = TextEditingController(text: salon?.ownerName ?? '');
@@ -788,12 +788,12 @@ class _SalonsTabState extends State<SalonsTab> {
                                     final data = {
                                       'name': primaryName,
                                       'nameHy': nameHyController.text.trim().isNotEmpty ? nameHyController.text.trim() : primaryName,
-                                      'nameEn': nameEnController.text.trim().isNotEmpty ? nameEnController.text.trim() : primaryName,
-                                      'nameRu': nameRuController.text.trim().isNotEmpty ? nameRuController.text.trim() : primaryName,
+                                      'nameEn': nameEnController.text.trim().isNotEmpty ? nameEnController.text.trim() : null,
+                                      'nameRu': nameRuController.text.trim().isNotEmpty ? nameRuController.text.trim() : null,
                                       'address': primaryAddress,
                                       'addressHy': addressHyController.text.trim().isNotEmpty ? addressHyController.text.trim() : primaryAddress,
-                                      'addressEn': addressEnController.text.trim().isNotEmpty ? addressEnController.text.trim() : primaryAddress,
-                                      'addressRu': addressRuController.text.trim().isNotEmpty ? addressRuController.text.trim() : primaryAddress,
+                                      'addressEn': addressEnController.text.trim().isNotEmpty ? addressEnController.text.trim() : null,
+                                      'addressRu': addressRuController.text.trim().isNotEmpty ? addressRuController.text.trim() : null,
                                       'phone': phoneController.text.trim(),
                                       'email': emailController.text.trim().isNotEmpty ? emailController.text.trim() : null,
                                       'description': descriptionHyController.text.trim().isNotEmpty ? descriptionHyController.text.trim() : (descriptionEnController.text.trim().isNotEmpty ? descriptionEnController.text.trim() : descriptionRuController.text.trim()),
